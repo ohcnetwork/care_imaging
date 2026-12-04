@@ -6,9 +6,11 @@ import json
 import secrets
 from pathlib import Path
 
-from generate_synthetic import STUDY_UID, generate
+from generate_synthetic import generate
 
 ROOT = Path(__file__).resolve().parents[1]
+fixture_manifest = generate(ROOT / "artifacts/synthetic")
+study_uid = fixture_manifest["study_uid"]
 runtime = ROOT / "artifacts/runtime"
 runtime.mkdir(parents=True, exist_ok=True)
 runtime.chmod(0o700)
@@ -93,12 +95,11 @@ server {
 """
 nginx_path = runtime / "nginx.conf"
 nginx_path.write_text(
-    nginx.replace("FIXED_UID", STUDY_UID)
-    .replace("STUDY", STUDY_UID.replace(".", r"\."))
+    nginx.replace("FIXED_UID", study_uid)
+    .replace("STUDY", study_uid.replace(".", r"\."))
     .replace("AUTH", auth)
 )
 nginx_path.chmod(0o600)
-generate(ROOT / "artifacts/synthetic")
 print(
     "Prepared deterministic synthetic CT and loopback-only configuration; credentials omitted"
 )

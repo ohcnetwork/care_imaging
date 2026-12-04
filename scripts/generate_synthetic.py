@@ -5,26 +5,52 @@ import hashlib
 import json
 import math
 import sys
+import uuid
 from array import array
 from pathlib import Path
 
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian
 
-STUDY_UID = "2.25.242175730081534996780903739916748184001"
-SERIES_UID = "2.25.242175730081534996780903739916748184002"
+FIXTURE_NAMESPACE = uuid.UUID("b2683fb8-991a-43d7-b19b-24d40cc89755")
+
+
+def fixture_uid(name):
+    return "2.25." + str(uuid.uuid5(FIXTURE_NAMESPACE, "CAREIMG_SYNTH_1:" + name).int)
+
+
+STUDY_UID = fixture_uid("study")
+SERIES_UID = fixture_uid("series")
 
 
 def generate(output: Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
+    manifest_path = output / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text())
+        for entry in manifest["instances"]:
+            name = entry["path"]
+            if Path(name).name != name:
+                raise ValueError("Synthetic manifest contains an invalid path")
+            path = output / name
+            with path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if digest != entry["sha256"] or path.stat().st_size != entry["size"]:
+                raise ValueError(
+                    "Existing synthetic fixture changed; use a fresh directory and new UIDs"
+                )
+        return manifest
+    if list(output.glob("*.dcm")):
+        raise ValueError("Refusing to overwrite unmanifested DICOM files")
     files = []
     for index in range(16):
-        sop = f"2.25.242175730081534996780903739916748185{index:03d}"
+        sop = fixture_uid(f"instance-{index}")
         meta = FileMetaDataset()
         meta.MediaStorageSOPClassUID = CTImageStorage
         meta.MediaStorageSOPInstanceUID = sop
         meta.TransferSyntaxUID = ExplicitVRLittleEndian
-        meta.ImplementationClassUID = "2.25.242175730081534996780903739916748184003"
+        meta.ImplementationClassUID = fixture_uid("implementation")
+        meta.ImplementationVersionName = "CAREIMG_SYNTH_1"
         ds = FileDataset(None, {}, file_meta=meta, preamble=b"\0" * 128)
         ds.SOPClassUID, ds.SOPInstanceUID = CTImageStorage, sop
         ds.StudyInstanceUID, ds.SeriesInstanceUID = STUDY_UID, SERIES_UID
@@ -39,7 +65,7 @@ def generate(output: Path) -> dict:
         )
         ds.Modality, ds.Manufacturer = "CT", "CARE Imaging synthetic generator"
         ds.SeriesNumber, ds.InstanceNumber = 1, index + 1
-        ds.FrameOfReferenceUID = "2.25.242175730081534996780903739916748184004"
+        ds.FrameOfReferenceUID = fixture_uid("frame-of-reference")
         ds.ImageType = ["ORIGINAL", "PRIMARY", "AXIAL"]
         ds.ImagePositionPatient = [0, 0, index * 2]
         ds.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
@@ -79,6 +105,8 @@ def generate(output: Path) -> dict:
         )
     manifest = {
         "provenance": "Generated mathematical phantom; no patient input; not for diagnosis",
+        "fixture_version": 2,
+        "implementation_version": "CAREIMG_SYNTH_1",
         "study_uid": STUDY_UID,
         "series_uid": SERIES_UID,
         "transfer_syntax": str(ExplicitVRLittleEndian),
