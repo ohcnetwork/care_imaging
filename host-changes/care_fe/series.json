@@ -1,0 +1,28 @@
+{
+  "base_commit": "ce84840af1d125808d0f202285c530648d00da0b",
+  "integration_head": "716e4a95eed41fec413cfabbe11d0bafa56b978b",
+  "integration_tree": "4101eb558f61035d4caf3232c230721a1ebf6a9f",
+  "commits": [
+    "224a345d5931d3d5179247e98fc2f1353894e5a7",
+    "716e4a95eed41fec413cfabbe11d0bafa56b978b"
+  ],
+  "patches": [
+    "0001-service-request-actions.patch",
+    "0002-opt-in-error-telemetry.patch"
+  ],
+  "upstream": "https://github.com/ohcnetwork/care_fe.git",
+  "validation": {
+    "runtime": {
+      "node": "24.22.3",
+      "dependencies": "exact host package-lock.json"
+    },
+    "typecheck": "passed",
+    "unit_suite": {
+      "command": "npm run test:unit",
+      "tests": 46,
+      "outcome": "passed"
+    },
+    "production_build": "passed",
+    "patch_apply_check": "pending root independent reproduction"
+  }
+}

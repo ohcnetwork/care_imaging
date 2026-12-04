@@ -1,0 +1,149 @@
+From 224a345d5931d3d5179247e98fc2f1353894e5a7 Mon Sep 17 00:00:00 2001
+From: CARE Imaging local development <care-imaging@example.invalid>
+Date: Fri, 4 Dec 2026 21:29:04 +0000
+Subject: [PATCH] Add report-independent service request actions slot
+
+---
+ plugins/serviceRequestActions.test.ts         | 75 +++++++++++++++++++
+ .../serviceRequests/ServiceRequestShow.tsx    |  8 ++
+ src/pluginTypes.ts                            |  9 +++
+ 3 files changed, 92 insertions(+)
+ create mode 100644 plugins/serviceRequestActions.test.ts
+
+diff --git a/plugins/serviceRequestActions.test.ts b/plugins/serviceRequestActions.test.ts
+new file mode 100644
+index 0000000..d98165e
+--- /dev/null
++++ b/plugins/serviceRequestActions.test.ts
+@@ -0,0 +1,75 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import test from "node:test";
++import ts from "typescript";
++
++const root = path.resolve(import.meta.dirname, "..");
++
++test("order-level plugin slot is mounted once outside diagnostic-report rows", () => {
++  const text = fs.readFileSync(
++    path.join(
++      root,
++      "src/pages/Facility/services/serviceRequests/ServiceRequestShow.tsx",
++    ),
++    "utf8",
++  );
++  const source = ts.createSourceFile(
++    "ServiceRequestShow.tsx",
++    text,
++    ts.ScriptTarget.Latest,
++    true,
++    ts.ScriptKind.TSX,
++  );
++  const slots: ts.JsxSelfClosingElement[] = [];
++  const visit = (node: ts.Node) => {
++    if (
++      ts.isJsxSelfClosingElement(node) &&
++      node.tagName.getText(source) === "PLUGIN_Component"
++    )
++      slots.push(node);
++    ts.forEachChild(node, visit);
++  };
++  visit(source);
++  const actions = slots.filter((node) =>
++    node.attributes.properties.some(
++      (attribute) =>
++        ts.isJsxAttribute(attribute) &&
++        attribute.name.getText(source) === "__name" &&
++        attribute.initializer?.getText(source) === '"ServiceRequestActions"',
++    ),
++  );
++  assert.equal(actions.length, 1);
++  for (const name of [
++    "facilityId",
++    "serviceRequestId",
++    "patientId",
++    "readOnly",
++  ]) {
++    assert(
++      actions[0].attributes.properties.some(
++        (attribute) =>
++          ts.isJsxAttribute(attribute) &&
++          attribute.name.getText(source) === name,
++      ),
++    );
++  }
++  assert(actions[0].pos < text.indexOf("<ServiceRequestReportWorkflow"));
++});
++
++test("existing singular report slot remains registered alongside additive plural slot", () => {
++  const types = fs.readFileSync(path.join(root, "src/pluginTypes.ts"), "utf8");
++  assert.match(types, /ServiceRequestAction: ServiceRequestComponentType/);
++  assert.match(
++    types,
++    /ServiceRequestActions: ServiceRequestActionsComponentType/,
++  );
++  const report = fs.readFileSync(
++    path.join(
++      root,
++      "src/pages/Facility/services/serviceRequests/components/DiagnosticReportItem.tsx",
++    ),
++    "utf8",
++  );
++  assert.match(report, /__name="ServiceRequestAction"/);
++});
+diff --git a/src/pages/Facility/services/serviceRequests/ServiceRequestShow.tsx b/src/pages/Facility/services/serviceRequests/ServiceRequestShow.tsx
+index eef8c02..2807941 100644
+--- a/src/pages/Facility/services/serviceRequests/ServiceRequestShow.tsx
++++ b/src/pages/Facility/services/serviceRequests/ServiceRequestShow.tsx
+@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
+ import { Skeleton } from "@/components/ui/skeleton";
+ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+ 
++import { PLUGIN_Component } from "@/PluginEngine";
+ import query from "@/Utils/request/query";
+ import BackButton from "@/components/Common/BackButton";
+ import { PatientHeader } from "@/components/Patient/PatientHeader";
+@@ -272,6 +273,13 @@ export default function ServiceRequestShow({
+                 locationId={locationId}
+                 disableEdit={disableEdit}
+               />
++              <PLUGIN_Component
++                __name="ServiceRequestActions"
++                serviceRequestId={serviceRequestId}
++                facilityId={facilityId}
++                patientId={request.encounter.patient.id}
++                readOnly={disableEdit}
++              />
+             </div>
+ 
+             <div
+diff --git a/src/pluginTypes.ts b/src/pluginTypes.ts
+index 17acf3f..db72f56 100644
+--- a/src/pluginTypes.ts
++++ b/src/pluginTypes.ts
+@@ -116,6 +116,14 @@ export type ServiceRequestComponentType = React.FC<{
+   serviceRequestId: string;
+ }>;
+ 
++/** Order-level actions, mounted once even before a diagnostic report exists. */
++export type ServiceRequestActionsComponentType = React.FC<{
++  serviceRequestId: string;
++  facilityId: string;
++  patientId: string;
++  readOnly: boolean;
++}>;
++
+ export type NoteMessageInputComponentType = React.FC<{
+   message: string;
+   setMessage: React.Dispatch<React.SetStateAction<string>>;
+@@ -183,6 +191,7 @@ export type SupportedPluginComponents = {
+   PatientSearchActions: PatientSearchActionsComponentType;
+   PatientInfoCardActions: PatientInfoCardActionsComponentType;
+   ServiceRequestAction: ServiceRequestComponentType;
++  ServiceRequestActions: ServiceRequestActionsComponentType;
+   NoteMessageInput: NoteMessageInputComponentType;
+   EncounterOverviewTop: EncounterOverviewTopComponentType;
+   DiagnosticReportOverride: DiagnosticReportOverrideComponentType;
+-- 
+2.56.1
+
