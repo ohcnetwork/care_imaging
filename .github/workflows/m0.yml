@@ -1,4 +1,4 @@
-name: M0 characterization
+name: Host contracts and local safety
 on:
   push:
   pull_request:
@@ -14,5 +14,7 @@ jobs:
         run: python3 scripts/fetch_hosts.py ../host-references
       - name: Characterize host contracts and repository boundary
         run: python3 -m unittest discover -s tests/discovery -v
+      - name: Check local orchestration safety
+        run: python3 -m unittest discover -s tests/operations -p 'test_integration_safety.py' -v
   # Real Orthanc/OHIF proof runs locally using the commands in docs/runtime-proof.md.
   # It is deliberately not labelled green in CI until its browser/runtime is provisioned.

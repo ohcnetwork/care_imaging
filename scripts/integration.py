@@ -292,6 +292,9 @@ def tenant_environment(tenant, selected):
             "CARE_IMAGING_QUARANTINE_ROOT": str(
                 ROOT / f"artifacts/runtime/quarantine-{tenant}"
             ),
+            "CARE_IMAGING_PROTOCOLS_FILE": str(
+                ROOT / f"artifacts/integration/protocols-{tenant}.json"
+            ),
             "DATABASE_URL": DATABASES[tenant],
             "ADDITIONAL_PLUGS": PLUGIN,
             "DJANGO_SETTINGS_MODULE": "config.settings.local",

@@ -113,6 +113,14 @@ maintained-provider no-op replay is retained in
 `actions: []`, CARE PIDs unchanged). No data was reseeded and no broad build
 ran during these prepared-runtime checks.
 
+The final native/package/protocol cutover was followed by another actual
+`python scripts/integration.py up`. Its record is
+`artifacts/integration-runtime/up-final.json`: all nine checks passed,
+`actions: []`, and CARE A/B PIDs remained 279440/279446. The seven local safety
+tests and seven Helm template tests also passed (`artifacts/operations-final.log`).
+The synthetic runtime supplies a separate trusted, tenant-bound CT catalogue
+file per deployment. Missing mappings do not infer CT from an imaging title.
+
 **The complete setup command has not been executed on a clean machine.** The
 component builds/tests, actual clinical UI workflow and prepared-runtime replay
 are separate evidence. Network restrictions, disk requirements, package tools,

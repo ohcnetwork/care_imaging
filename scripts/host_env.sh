@@ -21,3 +21,9 @@ export BUCKET_REGION=us-east-1
 export FILE_UPLOAD_BUCKET=synthetic-care-uploads
 export FACILITY_S3_BUCKET=synthetic-care-facilities
 export JWT_ACCESS_TOKEN_LIFETIME=60
+task_imaging_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ "$CARE_IMAGING_TENANT" == "synthetic-b" ]]; then
+  export CARE_IMAGING_PROTOCOLS_FILE="$task_imaging_root/artifacts/integration/protocols-b.json"
+else
+  export CARE_IMAGING_PROTOCOLS_FILE="$task_imaging_root/artifacts/integration/protocols-a.json"
+fi

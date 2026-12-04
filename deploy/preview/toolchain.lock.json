@@ -1,0 +1,8 @@
+{
+  "nginx": {
+    "url": "https://deb.debian.org/debian/pool/main/n/nginx/nginx_1.26.3-3+deb13u11_amd64.deb",
+    "sha256": "eb3fdf2605e8c3c0ed45fff6aa2f399a65b53aa077a1489452aa32aa924fa3c3",
+    "version": "1.26.3-3+deb13u11",
+    "architecture": "amd64"
+  }
+}
