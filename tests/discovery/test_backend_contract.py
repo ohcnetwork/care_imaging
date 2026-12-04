@@ -48,6 +48,11 @@ class BackendSourceContract(unittest.TestCase):
     def setUpClass(cls):
         if not (CARE_SOURCE / "config/urls.py").exists():
             raise RuntimeError("Set CARE_SOURCE to the pinned CARE checkout")
+        dirty = subprocess.check_output(
+            ["git", "-C", str(CARE_SOURCE), "status", "--porcelain"], text=True
+        ).strip()
+        if dirty:
+            raise RuntimeError("CARE reference must be clean; do not reset existing edits")
 
     def test_inspected_commit_is_exact(self):
         actual = subprocess.check_output(
