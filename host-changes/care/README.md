@@ -1,15 +1,19 @@
 # Separate generic CARE changes
 
-These patches apply to exact upstream discovery commit
-`cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0`. They were implemented and executed in
-the isolated `integration/care` worktree; `host-references/care` remains untouched.
+These seven independent patches apply to exact upstream discovery commit
+`cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0`. They were implemented in the
+isolated `integration/care` worktree; `host-references/care` remains untouched.
 No upstream pull request or publication has been created.
 
 | Patch | Local commit | Result |
 | --- | --- | --- |
-| 0001 | `64c7d43` | Correct clinical SR category from ActivityDefinition classification, with real DB regression reproducing the catalogue category-object mismatch |
-| 0002 | `074ac0a` | Lock final reports against content/status mutation; create preliminary amendment revisions with actor/reason and independent observations; add generic deterministic finalization validation registry; migration plus 15 tests |
-| 0003 | `f10e316` | Emit standard Django `user_logged_out` after validated JWT logout, allowing plugins to revoke their own scoped sessions; four tests |
+| 0001 | `64c7d43` | Correct clinical SR category from ActivityDefinition classification, with a real DB regression reproducing the catalogue category-object mismatch |
+| 0002 | `074ac0a` | Lock final reports against mutation; create preliminary amendment revisions with actor/reason and independent observations; generic finalization registry; migration and 15 tests |
+| 0003 | `f10e316` | Emit standard Django user_logged_out after validated JWT logout so plugins can revoke their own sessions; four tests |
+| 0004 | `5009172` | Exact security dependency pins and Pipenv lock; preserve OpenAPI filtering contracts after DRF removes obsolete CoreAPI exports |
+| 0005 | `963a69d` | Preserve logout invalidation until each validated access/refresh token expires; three additional regressions |
+| 0006 | `04a1eb4` | Safely serialize model-supported absent encounters and use existing facility organization permissions; seven real DB regressions |
+| 0007 | `da120d0` | Replace incompatible custom CPython3.12 magic wheel with official universal Python distribution and explicit native libmagic runtime; strengthen real MIME API test |
 
 Apply only to a new isolated checkout/worktree at the exact base:
 
@@ -17,30 +21,51 @@ Apply only to a new isolated checkout/worktree at the exact base:
 git am /path/to/care_imaging/host-changes/care/000*.patch
 ```
 
-The patch series passes `git apply --check` against the untouched base.
-Runtime evidence lives under ignored `artifacts/host/`. Final report metadata
-records actor/time; cryptographic signatures and jurisdiction-specific signing
-policy remain separate clinical requirements. Existing final reports receive
-no fabricated historical signing timestamp during migration.
-
-The model save guard does not protect arbitrary ORM bulk updates or direct SQL;
-application write paths must use the maintained guarded operations. The generic
-validator registry scopes plugin checks to resources they own. With no plugins
-registered, existing unrelated report finalization is preserved.
+All seven patches replayed with `git am` into a fresh exact-base worktree. Its
+tree exactly matches `d2e806ce4ae33b1faac2b965f9ff52a3ed59861e`. The helper
+`python scripts/apply_host_patches.py --host care --check` verifies that tree.
+See [ADR 0007](../../docs/adr/0007-python-security-baseline.md) for selected
+versions, the explicit Anymail/SES compatibility constraint and retained
+raw-token cache-key compatibility.
 
 ## Executed validation
 
-- Exact host Pipenv lock sync, Python 3.13.18 / Django 6.0: succeeded.
-- Core system check: no issues; `makemigrations --check --dry-run`: no changes.
-- Report integrity/registry/concurrency: 15 tests passed.
-- Catalogue regression and four JWT logout tests passed in the focused run.
-- Full suite with the plugin disabled: **2,992 tests passed in 549.988 seconds**,
-  four workers, shuffle seed `8037165706`.
-- Log: `artifacts/host/full-core-after-static.log`. An earlier full run had one
-  error because the error-page favicon manifest had not yet been collected.
-  After `collectstatic`, the affected module's 11 tests passed and the full
-  identical-seed rerun passed. No failed core behavior was hidden or waived.
+The initial three patches passed all 2,992 core tests in 549.988 seconds on the
+original lock. After the security and nullable-encounter changes, the complete
+plugin-disabled suite passed **3,004 tests in 365.639 seconds** on Python
+3.13.18, Django 6.0.8 and DRF 3.18.2, four workers, seed `8037165706`. Separate
+focused suites passed 58 auth/report/schema tests and 39 ServiceRequest tests;
+30 enabled-plugin workflow/edge tests passed in a different test database.
+The isolated and live audits reported zero known advisories across 164 packages.
 
-This validates the generic changes on the pinned discovery host. Enabled-plugin
-security and UI tests are separate evidence; compatibility with other installed
-third-party plugins and released host pairs is not established by this suite.
+The seventh native dependency patch passed package checks, real PDF MIME smoke
+and 27 file/referral API tests in 15.642 seconds. Its complete 3,004-test rerun
+is recorded separately; see the current result in `series.json`. Container
+Dockerfiles include libmagic1, but new CARE image builds were not run.
+
+The maintained synthetic A/B web runtime was stopped at a coordinated writer
+checkpoint and upgraded to the tested security lock. All applicable lock
+versions matched, pydicom became 3.0.2 and nine prepared-runtime checks passed.
+Credentials, clinical records, archive endpoints and isolation configuration
+were preserved. Final native wheel update and HTTP/browser results are recorded
+separately from the isolated tests. Logs are under ignored
+`artifacts/supply-chain/security-upgrade/`.
+
+An initial baseline full run required collectstatic for the error-page favicon;
+its identical-seed rerun passed. A later full run was deliberately interrupted
+to include the discovered nullable-encounter regression and is explicitly marked
+incomplete. Neither failed/partial run is counted as complete acceptance.
+
+## Limits
+
+Final report metadata records actor/time; cryptographic signatures and
+jurisdiction-specific signing policy remain clinical requirements. Existing final
+reports receive no fabricated historical signing timestamp during migration.
+The model guard does not protect arbitrary ORM bulk updates or direct SQL;
+application paths must use the maintained guarded operations. The generic
+validator registry scopes plugin checks to resources they own, preserving
+unrelated report finalization when no validator applies.
+
+Native MIME validation is Linux-only and depends on libmagic. AWS SES delivery,
+new Docker builds, released-host compatibility, other third-party plugin
+combinations and production deployment were not validated by these tests.

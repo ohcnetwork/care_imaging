@@ -1,19 +1,90 @@
 {
   "upstream": "https://github.com/ohcnetwork/care.git",
   "base_commit": "cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0",
-  "integration_head": "f10e3167107b73a0a568b2968c645bc84f5b24c9",
-  "integration_tree": "bd6bdb55df1eab4c9c32da2b8a2f27d4e0283ce3",
+  "integration_head": "da120d0dacf81c354d09d23acf4ae939ab8c97fb",
+  "integration_tree": "d2e806ce4ae33b1faac2b965f9ff52a3ed59861e",
   "commits": [
     "64c7d436a3b2b07f9ede1c967d8376f6022cb200",
     "074ac0ac0b253c1e26c9c7f934f7d23b9cb0e4c9",
-    "f10e3167107b73a0a568b2968c645bc84f5b24c9"
+    "f10e3167107b73a0a568b2968c645bc84f5b24c9",
+    "5009172a7703d7fd95b04769c9e2a0d14e018682",
+    "963a69d9ebf9cb9b1340de15f045f72886252915",
+    "04a1eb4939eaba0fdc178033f2aec81d61446375",
+    "da120d0dacf81c354d09d23acf4ae939ab8c97fb"
   ],
   "patches": [
     "0001-Fix-service-request-category-from-activity-classific.patch",
     "0002-Preserve-final-diagnostic-reports-and-create-explici.patch",
-    "0003-Emit-Django-logout-signal-after-validated-JWT-logout.patch"
+    "0003-Emit-Django-logout-signal-after-validated-JWT-logout.patch",
+    "0004-Update-vulnerable-Python-dependencies-and-retain-Ope.patch",
+    "0005-Keep-JWT-logout-invalidation-until-each-validated-to.patch",
+    "0006-Handle-optional-encounters-on-authorized-service-req.patch",
+    "0007-Use-official-Python-magic-with-explicit-native-libma.patch"
   ],
   "validation": {
+    "runtime": {
+      "python": "3.13.18",
+      "django": "6.0.8",
+      "djangorestframework": "3.18.2",
+      "dependencies": "refreshed exact Pipfile.lock packages + dev-packages"
+    },
+    "focused_tests": {
+      "core_auth_report_schema": 58,
+      "service_request_optional_encounter_and_existing": 39,
+      "enabled_plugin_workflow_edge": 30,
+      "outcome": "passed"
+    },
+    "audit": {
+      "tool": "pip-audit==2.9.0",
+      "packages_inspected": 164,
+      "known_vulnerabilities": 0,
+      "log": "artifacts/supply-chain/security-upgrade/audit-after.json"
+    },
+    "core_suite": {
+      "state": "running",
+      "tests_expected": 3004,
+      "command": "manage.py test --keepdb --parallel 4 --shuffle=8037165706 --noinput",
+      "log": "artifacts/supply-chain/security-upgrade/full-tests-magic.log"
+    },
+    "live_runtime_security_cutover": {
+      "state": "passed",
+      "profile": "seaweed",
+      "applicable_lock_entries": 160,
+      "version_mismatches": [],
+      "pydicom": "3.0.2",
+      "all_nine_runtime_health_checks": true,
+      "data_and_credentials_preserved": true,
+      "audit_packages_inspected": 164,
+      "audit_known_vulnerabilities": 0,
+      "audit_log": "artifacts/supply-chain/security-upgrade/audit-live.json",
+      "package_platform_check": "open: inherited python-magic 0.4.28 CPython 3.12 wheel on Python 3.13",
+      "native_magic_update": "pending isolated full suite and coordinated tiny wheel update"
+    },
+    "schema_check": "No changes detected",
+    "patch_apply_check": "Passed cumulative seven-patch git am in a fresh exact-base worktree; resulting tree is identical",
+    "cumulative_replay_tree": "d2e806ce4ae33b1faac2b965f9ff52a3ed59861e",
+    "core_suite_previous_six_patches": {
+      "state": "passed",
+      "command": "manage.py test --keepdb --parallel 4 --shuffle=8037165706 --noinput",
+      "log": "artifacts/supply-chain/security-upgrade/full-tests.log",
+      "tests": 3004,
+      "outcome": "passed",
+      "elapsed_seconds": 365.639,
+      "plugin_enabled": false,
+      "shuffle_seed": 8037165706
+    },
+    "native_magic": {
+      "python_magic": "0.4.27",
+      "pypi_wheel_sha256": "c212960ad306f700aa0d01e5d7a325d20548ff97eb9920dcd29513174f0294d3",
+      "pip_check": "passed in isolated environment",
+      "native_libmagic": "libmagic.so.1",
+      "synthetic_mime": "application/pdf",
+      "file_upload_api_tests": 27,
+      "elapsed_seconds": 15.642,
+      "docker_build": "not run"
+    }
+  },
+  "baseline_validation": {
     "runtime": {
       "python": "3.13.18",
       "django": "6.0",

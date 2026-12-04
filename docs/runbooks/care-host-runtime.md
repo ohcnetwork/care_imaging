@@ -99,3 +99,24 @@ with four workers and shuffle seed `8037165706`, recorded in
 an uncollected favicon manifest in the host's error-page template. Collecting
 static assets, rerunning the affected 11-test module, and rerunning the full
 suite with the same seed resolved that environment setup error.
+
+## Security-refreshed integration baseline
+
+The later six-patch series refreshes the host's exact dependency lock to Django
+6.0.8 and DRF 3.18.2, fixes logout invalidation lifetime, and handles authorized
+ServiceRequests without encounters. A separate environment passed the complete
+3,004-test suite in 365.639 seconds (same seed). The live synthetic A/B processes
+were then synchronized to the identical lock at a coordinated writer checkpoint;
+all 160 applicable versions matched, pydicom was updated to 3.0.2, and all nine
+prepared-runtime health checks passed. The live audit found zero known advisories
+across 164 packages. Clinical records, credentials, database/cache namespaces and
+maintained Seaweed archive endpoints were preserved.
+
+The inherited CARE python-magic 0.4.28 custom wheel is tagged for Python 3.12;
+CARE uses Python 3.13. Runtime MIME detection and tests pass, but pip/uv platform
+checks flag it. This packaging limitation remains open. Exact pins, the Anymail
+SES compatibility decision and evidence are in
+[ADR 0007](../adr/0007-python-security-baseline.md) and ignored
+`artifacts/supply-chain/security-upgrade/`. Do not present a fresh bootstrap,
+released-host compatibility, package-platform gate or production upgrade as
+validated by these local results.
