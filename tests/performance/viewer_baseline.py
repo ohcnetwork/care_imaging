@@ -129,10 +129,11 @@ def software_versions():
 
 
 class ResourceSampler:
-    def __init__(self, cdp, host_pid, host_pidfile, memory_fraction=0.90):
+    def __init__(self, cdp, host_pid, host_pidfile, memory_fraction=0.90, browser_rss_guard_gib=6):
         self.cdp, self.host_pid, self.host_pidfile = cdp, host_pid, host_pidfile
         self.samples, self.initial, self.last_cpu = [], {}, {}
         self.memory_fraction = memory_fraction
+        self.browser_rss_guard_gib = browser_rss_guard_gib
         self.memory_limit = read_number("/sys/fs/cgroup/memory.max")
         self.violation = None
         self.running = False
@@ -160,8 +161,8 @@ class ResourceSampler:
             self.violation = "Estimated cgroup working set exceeded the benchmark's 90% memory guard"
         if memory["host_mem_available"] is not None and memory["host_mem_available"] < 512 * 1024 * 1024:
             self.violation = "Host MemAvailable fell below 512 MiB"
-        if chrome_rss > 6 * 1024 * 1024 * 1024:
-            self.violation = "Summed Chromium process RSS exceeded the 6 GiB test guard"
+        if chrome_rss > self.browser_rss_guard_gib * 1024 * 1024 * 1024:
+            self.violation = f"Summed Chromium process RSS exceeded the {self.browser_rss_guard_gib} GiB test guard"
         self.samples.append({"monotonic": time.perf_counter(), "browser_sum_rss_bytes": chrome_rss,
                              "api_rss_bytes": api["rss_bytes"], "memory": memory})
 
@@ -327,11 +328,11 @@ def stats(values):
             "min": ordered[0], "max": ordered[-1]}
 
 
-async def phase(browser, cdp, contexts, base, seed, concurrency, cache, round_index, pidfile, expected):
+async def phase(browser, cdp, contexts, base, seed, concurrency, cache, round_index, pidfile, expected, browser_rss_guard_gib):
     pages = [await context.new_page() for context in contexts]
     urls = await asyncio.gather(*(authorize(context, base, seed) for context in contexts))
     barrier = asyncio.Event()
-    sampler = ResourceSampler(cdp, read_number(pidfile), pidfile)
+    sampler = ResourceSampler(cdp, read_number(pidfile), pidfile, browser_rss_guard_gib=browser_rss_guard_gib)
     await sampler.start()
     tasks = [asyncio.create_task(view(page, url, barrier, i, expected)) for i, (page, url) in enumerate(zip(pages, urls))]
     barrier.set()
@@ -407,7 +408,8 @@ async def run(args):
                          "cpu": "sampled /proc user+system CPU; one full CPU core is 100%; launch/auth excluded",
                          "rss": "sum of Chromium process RSS; shared mappings may be counted more than once; API is tracked Django PID",
                          "traffic": "decoded response body bytes, not HTTP wire/compressed bytes",
-                         "memory_guards": "6 GiB summed Chromium RSS, 90% estimated cgroup working set, 512 MiB minimum host MemAvailable",
+                         "memory_guards": f"{args.browser_rss_guard_gib} GiB summed Chromium RSS, 90% estimated cgroup working set, 512 MiB minimum host MemAvailable",
+                         "browser_rss_guard_gib": args.browser_rss_guard_gib,
                          "rounds": args.rounds, "no_mock_routes": True}, "phases": []}
     output_path.write_text(json.dumps(output, indent=2) + "\n")
     async with async_playwright() as playwright:
@@ -420,7 +422,7 @@ async def run(args):
                 contexts = [await browser.new_context(viewport={"width": 1440, "height": 1000}, service_workers="block") for _ in range(concurrency)]
                 try:
                     for cache in ["cold_context", "warm_context"]:
-                        result = await phase(browser, cdp, contexts, args.base, seed, concurrency, cache, round_index, pidfile, expected)
+                        result = await phase(browser, cdp, contexts, args.base, seed, concurrency, cache, round_index, pidfile, expected, args.browser_rss_guard_gib)
                         output["phases"].append(result)
                         output_path.write_text(json.dumps(output, indent=2) + "\n")
                         print(json.dumps({"concurrency": concurrency, "cache": cache, "round": round_index,
@@ -459,5 +461,6 @@ if __name__ == "__main__":
     parser.add_argument("--manifest", type=Path, default=ROOT / "artifacts/synthetic/manifest.json")
     parser.add_argument("--rounds", type=int, choices=[1, 2, 3], default=2)
     parser.add_argument("--concurrency", type=int, nargs="+", choices=[1, 10], default=[1, 10])
+    parser.add_argument("--browser-rss-guard-gib", type=int, choices=[6, 8], default=6)
     parser.add_argument("--output-name", default="viewer-baseline.json")
     asyncio.run(run(parser.parse_args()))

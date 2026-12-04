@@ -4,7 +4,7 @@
 
 Executed 2026-12-04T23:10:53.883808+00:00 to 2026-12-04T23:13:57.145055+00:00 through the real local CARE ingress. All eight phases and 44 viewer sessions passed; 704 browser frame payload hashes and all reconstructed geometry/voxel checks matched the generated originals. No viewer reported a page/console error, HTTP failure, or external request.
 
-This evidence is from the upgraded Django 6.0.8 / DRF 3.18.2 / pydicom 3.0.2 / requests 2.33.0 runtime before the final official `python-magic` wheel compatibility swap. That final native-package change was not measured by this run. The exact sampled versions, source state and timestamps are preserved; this table must not be relabelled as a benchmark of a later package batch.
+This evidence is from the upgraded Django 6.0.8 / DRF 3.18.2 / pydicom 3.0.2 / requests 2.33.0 runtime before the final official `python-magic` wheel compatibility swap and final gateway policy-validation batch. Those later changes were not measured by this run. The exact sampled versions, source state and timestamps are preserved; this table must not be relabelled as a benchmark of a later runtime batch.
 
 Environment: AMD EPYC 7763; five visible/affinity CPUs with a four-core cgroup quota; 16 GiB cgroup memory; Chromium 156.0.8078.79 using SwiftShader; 1440 × 1000 viewport; loopback HTTP; one Chromium process tree per round. Archive/OS caches were already warm. Two samples per one-viewer condition and twenty per ten-viewer condition are descriptive, not confidence estimates.
 
@@ -34,9 +34,51 @@ The initial ten-viewer run stopped at the original 4 GiB summed-Chrome-RSS test 
 
 Sanitized review evidence: [viewer-performance-small.json](evidence/viewer-performance-small.json). Complete local logs and samples: `artifacts/performance/viewer-baseline.json` and `.log`.
 
-### Larger case status
+## Measured 20 MiB case
 
-The independent 20 MiB case was prepared successfully: 40 durable receipts, 40 archive instances, explicit reconciliation and acquisition review, and a distinct order and Study UID. The original clinical-order readback and baseline fixture SHA256 checks remained unchanged. Its original pixels total 20,971,520 bytes and DICOM files total 21,024,556 bytes. Preparation evidence is `artifacts/performance/generated-20m-20261204/preparation-proof.json`. Its performance benchmark is paused for the final dependency/core cutover and browser verification window; no larger-case latency or capacity claim is made.
+Executed 2026-12-04T23:51:07.431557+00:00 to 2026-12-04T23:55:38.978319+00:00 on the final local runtime, including official `python-magic` 0.4.27 and the final gateway policy batch. All eight phases and 44 sessions passed; 1,760 original browser frame payload hashes, reconstructed geometry and known voxel values matched. No page/console error, HTTP failure or external request was reported. The CARE source commit was `da120d0dacf81c354d09d23acf4ae939ab8c97fb`, with a clean tracked host worktree. Exact installed versions, harness hash and conditions are retained in the report. These results and the earlier 544 KB batch do not establish latency scaling between datasets.
+
+The same hardware/browser/loopback method applies. This run explicitly selected an **8 GiB summed-Chrome-RSS guard**, keeping the 90% estimated-cgroup-working-set, 512 MiB host-available-memory, fixed-PID and time guards. The default harness guard remains 6 GiB.
+
+| Concurrent contexts | Context | Samples | First image p50 / p95 (s) | Complete MPR p50 / p95 (s) | Peak Chrome RSS sum (GiB) | Peak API RSS (MiB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | cold | 2 | 2.58 / 2.71 | 6.81 / 7.11 | 1.02 | 232.4 |
+| 1 | warm | 2 | 2.42 / 2.61 | 6.25 / 6.80 | 1.00 | 231.6 |
+| 10 | cold | 20 | 12.96 / 18.26 | 34.15 / 43.58 | 6.50 | 237.1 |
+| 10 | warm | 20 | 11.63 / 14.82 | 35.53 / 37.11 | 6.59 | 237.6 |
+
+| Concurrent contexts | Context | Browser CPU, phase mean (%) | API CPU, phase mean (%) |
+| --- | --- | ---: | ---: |
+| 1 | cold | 111.9 | 22.6 |
+| 1 | warm | 112.6 | 24.4 |
+| 10 | cold | 189.5 | 46.5 |
+| 10 | warm | 191.3 | 43.7 |
+
+Each session retrieved 40 frames: 20,991,263 decoded multipart body bytes carrying 20,971,520 original pixel bytes, plus 110,272 metadata bytes, 699 QIDO bytes, 1,353 configuration bytes and 7,938,448 application asset bytes. Peak estimated shared-cgroup working set was 12,214,652,928 bytes; minimum host MemAvailable was 8,638,730,240 bytes. The API counter covers one Django development process; archive, database, ingress and Python driver CPU/RSS are outside those process totals.
+
+The archive profile was Orthanc 1.13.1 / DICOMweb 1.24 / PostgreSQL index plugin 5.0 / S3 plugin 2.5.4 against SeaweedFS 4.56. Before this benchmark, the local provider's exhausted allocation-slot budget was raised from 8 to 64 slots at 16 MiB per segment, a nominal 1 GiB segment budget; all 252 preexisting originals' hashes/sizes were preserved. See [capacity recovery evidence](evidence/seaweed-capacity-recovery-local.json). The benchmark began after recovery, native-package cutover, clinical browser tests and edge relay completion. Provider, backend, archive, cache and application settings stayed fixed throughout its attempts. This bounded lab profile is not production sizing or durability evidence.
+
+### Preserved 6 GiB guard stop
+
+The first larger ten-context attempt stopped at the declared 6 GiB summed-Chrome-RSS guard after 30.212 seconds: peak summed RSS 6,948,859,904 bytes, estimated cgroup working set 11,707,957,248 bytes, and minimum host MemAvailable 9,530,245,120 bytes. The four preceding one-context phases passed. The incomplete original report, `artifacts/performance/viewer-baseline-20m.json`, is retained and excluded from latency summaries. A separate one-context-only run completed successfully as `viewer-baseline-20m-single.json`; it is also excluded from the table to keep one consistent final run.
+
+Summed process RSS can count shared mappings repeatedly. After reviewing the separate physical-memory counters, one final full run explicitly selected 8 GiB for that measurement guard while retaining the other guards and all product settings. That run produced the table above. Neither guard stop establishes a server memory limit or host memory exhaustion, and the successful run does not establish production concurrency capacity.
+
+The independent fixture used 40 durable receipts, explicit reconciliation and acquisition review, and a distinct clinical order and Study UID. It reconstructs `512 × 512 × 40` voxels at `1 × 1 × 2 mm`; original pixels total 20,971,520 bytes and DICOM files total 21,024,556 bytes. Original clinical-order readback and baseline fixture SHA256 checks remained unchanged. Preparation evidence is `artifacts/performance/generated-20m-20261204/preparation-proof.json`.
+
+Sanitized review evidence: [viewer-performance-20m.json](evidence/viewer-performance-20m.json). Complete final report/log: `artifacts/performance/viewer-baseline-20m-8g-guard.json` and `.log`.
+
+Exact executed final command, against the retained reviewed fixture:
+
+```sh
+.venv/bin/python tests/performance/viewer_baseline.py \
+  --seed artifacts/performance/generated-20m-20261204/seed.json \
+  --manifest artifacts/performance/generated-20m-20261204/manifest.json \
+  --output-name viewer-baseline-20m-8g-guard.json --rounds 2 \
+  --browser-rss-guard-gib 8
+```
+
+## Reproducible method and limits
 
 The executable benchmark is `tests/performance/viewer_baseline.py`. A completed
 report must have `timestamp_completed` and every phase marked successful. An
@@ -85,7 +127,10 @@ cache, estimated working set (`memory.current - inactive_file`) and host
 `MemAvailable` are recorded separately. Reclaimable extraction/build file cache
 is not called browser memory. The test stops if estimated working set exceeds
 90% of the cgroup limit, host available memory falls below 512 MiB, Chromium's
-summed RSS exceeds 6 GiB, a runtime PID changes, or a phase exceeds its time bound.
+summed RSS exceeds the selected ceiling (6 GiB by default), a runtime PID changes,
+or a phase exceeds its time bound. `--browser-rss-guard-gib 8` is an explicit
+alternative used only for the recorded final larger case; it is retained in
+the result metadata and does not change the physical-memory guards.
 It never stops, restarts, tunes or resets the backend/archive to obtain a result.
 
 After the timed phase, response bodies are counted by category: frames,

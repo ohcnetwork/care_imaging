@@ -1,0 +1,452 @@
+{
+  "scope": "Generated 40-instance, 20 MiB-pixel CT phantom on final local CARE runtime; one browser process tree per round; no clinical, capacity or production SLO claim",
+  "timestamp_started": "2026-12-04T23:51:07.431557+00:00",
+  "timestamp_completed": "2026-12-04T23:55:38.978319+00:00",
+  "evidence_path": "artifacts/performance/viewer-baseline-20m-8g-guard.json",
+  "evidence_sha256": "fe0beaacc32bfd9d88391d430f88b8e8a0f319a44765906bedb553fddd548183",
+  "software": {
+    "ohif": "3.13.18",
+    "ohif_commit": "164d3f6e5594978f4bea029b29dfc6f5f5677e22",
+    "cornerstone": "5.6.8",
+    "serving": "Native Nginx -> isolated CARE Django development server authorization -> private Orthanc via internal streaming",
+    "graph_evidence": "artifacts/enterprise/ohif-no-ai-graph.json",
+    "host_installed_dependencies": {
+      "requests": "2.33.0",
+      "Django": "6.0.8",
+      "pydicom": "3.0.2",
+      "djangorestframework": "3.18.2",
+      "python-magic": "0.4.27"
+    },
+    "host_python_environment": "/workspace/integration/care/.venv",
+    "host_source_commit": "da120d0dacf81c354d09d23acf4ae939ab8c97fb",
+    "host_tracked_worktree_dirty": false,
+    "harness_sha256": "8f74a4b6a8672cded78315faa15ff1c7a51fe5fbcab9dfe12c296448fcef6cb5"
+  },
+  "browser": "156.0.8078.79",
+  "hardware": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "machine": "x86_64",
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "python": "3.12.14",
+    "logical_cpus_visible": 5,
+    "affinity_cpus": 5,
+    "cgroup_cpu_max": "400000 100000",
+    "cgroup_memory_max_bytes": 17179869184,
+    "cgroup_memory_current_bytes_at_start": 10505015296,
+    "host_load_average_at_start": [
+      3.87548828125,
+      3.81982421875,
+      3.67724609375
+    ],
+    "MemTotal": 18882637824,
+    "MemAvailable": 15212879872
+  },
+  "dataset": {
+    "provenance": "Generated mathematical phantom; no patient input; not for diagnosis",
+    "instances": 40,
+    "dicom_file_bytes": 21024556,
+    "pixel_payload_bytes": 20971520,
+    "volume_dimensions": [
+      512,
+      512,
+      40
+    ],
+    "spacing_mm": [
+      1,
+      1,
+      2
+    ]
+  },
+  "method": {
+    "origin": "http://127.0.0.1:3000",
+    "network": "loopback; no WAN shaping",
+    "renderer": "Chromium headless SwiftShader software WebGL",
+    "cold": "fresh incognito browser contexts; archive/OS caches already warm",
+    "warm": "same browser contexts, new pages and fresh viewer sessions; reuse only any asset cache permitted by ingress policy; image responses remain no-store",
+    "contexts_per_browser": "1 or 10; one Chromium browser process tree per round",
+    "service_workers": "Blocked in benchmark contexts; host service-worker cache policy is verified separately",
+    "authorization": "Real CARE login and fresh study grant for each viewer and phase; setup excluded from render timing",
+    "timing": "performance.now at nonuniform stack image and all three MPR render events; resource-body size reads after timed phase",
+    "cpu": "sampled /proc user+system CPU; one full CPU core is 100%; launch/auth excluded",
+    "rss": "sum of Chromium process RSS; shared mappings may be counted more than once; API is tracked Django PID",
+    "traffic": "decoded response body bytes, not HTTP wire/compressed bytes",
+    "memory_guards": "8 GiB summed Chromium RSS, 90% estimated cgroup working set, 512 MiB minimum host MemAvailable",
+    "browser_rss_guard_gib": 8,
+    "rounds": 2,
+    "no_mock_routes": true
+  },
+  "sessions": 44,
+  "verified_original_frame_payloads": 1760,
+  "all_phases_successful": true,
+  "all_volume_geometry_and_known_voxels_verified": true,
+  "traffic_totals": {
+    "other": {
+      "responses": 88,
+      "decoded_body_bytes": 47828
+    },
+    "application_assets": {
+      "responses": 440,
+      "decoded_body_bytes": 349291712
+    },
+    "authorized_config": {
+      "responses": 44,
+      "decoded_body_bytes": 59532
+    },
+    "qido": {
+      "responses": 44,
+      "decoded_body_bytes": 30756
+    },
+    "metadata": {
+      "responses": 44,
+      "decoded_body_bytes": 4851968
+    },
+    "frames": {
+      "responses": 1760,
+      "decoded_body_bytes": 923615572
+    }
+  },
+  "summary": [
+    {
+      "concurrency": 1,
+      "cache": "cold_context",
+      "first_image_seconds": {
+        "samples": 2,
+        "p50": 2.5833,
+        "p95_nearest_rank": 2.7078,
+        "min": 2.4587,
+        "max": 2.7078
+      },
+      "complete_mpr_render_seconds": {
+        "samples": 2,
+        "p50": 6.8121,
+        "p95_nearest_rank": 7.1068,
+        "min": 6.5175,
+        "max": 7.1068
+      },
+      "last_frame_requestfinished_seconds": {
+        "samples": 2,
+        "p50": 6.1248,
+        "p95_nearest_rank": 6.6931,
+        "min": 5.5564,
+        "max": 6.6931
+      },
+      "peak_browser_sum_rss_bytes": 1094090752,
+      "peak_api_rss_bytes": 243691520
+    },
+    {
+      "concurrency": 1,
+      "cache": "warm_context",
+      "first_image_seconds": {
+        "samples": 2,
+        "p50": 2.4154,
+        "p95_nearest_rank": 2.6143,
+        "min": 2.2165,
+        "max": 2.6143
+      },
+      "complete_mpr_render_seconds": {
+        "samples": 2,
+        "p50": 6.251,
+        "p95_nearest_rank": 6.7964,
+        "min": 5.7056,
+        "max": 6.7964
+      },
+      "last_frame_requestfinished_seconds": {
+        "samples": 2,
+        "p50": 5.6147,
+        "p95_nearest_rank": 6.1441,
+        "min": 5.0854,
+        "max": 6.1441
+      },
+      "peak_browser_sum_rss_bytes": 1078853632,
+      "peak_api_rss_bytes": 242827264
+    },
+    {
+      "concurrency": 10,
+      "cache": "cold_context",
+      "first_image_seconds": {
+        "samples": 20,
+        "p50": 12.9595,
+        "p95_nearest_rank": 18.2612,
+        "min": 11.1237,
+        "max": 19.3051
+      },
+      "complete_mpr_render_seconds": {
+        "samples": 20,
+        "p50": 34.1496,
+        "p95_nearest_rank": 43.5848,
+        "min": 27.2221,
+        "max": 44.2072
+      },
+      "last_frame_requestfinished_seconds": {
+        "samples": 20,
+        "p50": 31.7266,
+        "p95_nearest_rank": 40.3111,
+        "min": 26.0994,
+        "max": 40.6344
+      },
+      "peak_browser_sum_rss_bytes": 6978584576,
+      "peak_api_rss_bytes": 248614912
+    },
+    {
+      "concurrency": 10,
+      "cache": "warm_context",
+      "first_image_seconds": {
+        "samples": 20,
+        "p50": 11.6336,
+        "p95_nearest_rank": 14.82,
+        "min": 11.0791,
+        "max": 15.4468
+      },
+      "complete_mpr_render_seconds": {
+        "samples": 20,
+        "p50": 35.5284,
+        "p95_nearest_rank": 37.1119,
+        "min": 31.364,
+        "max": 37.3062
+      },
+      "last_frame_requestfinished_seconds": {
+        "samples": 20,
+        "p50": 30.8772,
+        "p95_nearest_rank": 33.2602,
+        "min": 28.6588,
+        "max": 33.3631
+      },
+      "peak_browser_sum_rss_bytes": 7079174144,
+      "peak_api_rss_bytes": 249135104
+    }
+  ],
+  "resources_by_phase": [
+    {
+      "concurrency": 1,
+      "cache": "cold_context",
+      "round": 1,
+      "resources": {
+        "wall_seconds": 7.091,
+        "browser_cpu_seconds_sampled": 7.85,
+        "browser_average_cpu_percent_one_core_100": 110.7,
+        "browser_peak_sum_rss_bytes": 1081298944,
+        "api_cpu_seconds": 1.51,
+        "api_average_cpu_percent_one_core_100": 21.3,
+        "api_peak_rss_bytes": 243691520,
+        "peak_shared_cgroup_memory_bytes": 11347771392,
+        "peak_cgroup_estimated_working_set_bytes": 6937886720,
+        "minimum_host_mem_available_bytes": 14309081088,
+        "peak_cgroup_inactive_file_bytes": 4409884672,
+        "sample_interval_seconds": 0.5,
+        "samples": 15,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 1,
+      "cache": "warm_context",
+      "round": 1,
+      "resources": {
+        "wall_seconds": 6.094,
+        "browser_cpu_seconds_sampled": 6.49,
+        "browser_average_cpu_percent_one_core_100": 106.5,
+        "browser_peak_sum_rss_bytes": 1078853632,
+        "api_cpu_seconds": 1.55,
+        "api_average_cpu_percent_one_core_100": 25.4,
+        "api_peak_rss_bytes": 242827264,
+        "peak_shared_cgroup_memory_bytes": 11451322368,
+        "peak_cgroup_estimated_working_set_bytes": 7041327104,
+        "minimum_host_mem_available_bytes": 14212755456,
+        "peak_cgroup_inactive_file_bytes": 4409995264,
+        "sample_interval_seconds": 0.5,
+        "samples": 13,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 1,
+      "cache": "cold_context",
+      "round": 2,
+      "resources": {
+        "wall_seconds": 7.707,
+        "browser_cpu_seconds_sampled": 8.71,
+        "browser_average_cpu_percent_one_core_100": 113.0,
+        "browser_peak_sum_rss_bytes": 1094090752,
+        "api_cpu_seconds": 1.84,
+        "api_average_cpu_percent_one_core_100": 23.9,
+        "api_peak_rss_bytes": 242929664,
+        "peak_shared_cgroup_memory_bytes": 11407462400,
+        "peak_cgroup_estimated_working_set_bytes": 7027249152,
+        "minimum_host_mem_available_bytes": 14155067392,
+        "peak_cgroup_inactive_file_bytes": 4408696832,
+        "sample_interval_seconds": 0.5,
+        "samples": 16,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 1,
+      "cache": "warm_context",
+      "round": 2,
+      "resources": {
+        "wall_seconds": 7.038,
+        "browser_cpu_seconds_sampled": 8.3,
+        "browser_average_cpu_percent_one_core_100": 117.9,
+        "browser_peak_sum_rss_bytes": 1070878720,
+        "api_cpu_seconds": 1.65,
+        "api_average_cpu_percent_one_core_100": 23.4,
+        "api_peak_rss_bytes": 242810880,
+        "peak_shared_cgroup_memory_bytes": 11380715520,
+        "peak_cgroup_estimated_working_set_bytes": 7000387584,
+        "minimum_host_mem_available_bytes": 14166544384,
+        "peak_cgroup_inactive_file_bytes": 4380332032,
+        "sample_interval_seconds": 0.5,
+        "samples": 14,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 10,
+      "cache": "cold_context",
+      "round": 1,
+      "resources": {
+        "wall_seconds": 34.717,
+        "browser_cpu_seconds_sampled": 66.56,
+        "browser_average_cpu_percent_one_core_100": 191.7,
+        "browser_peak_sum_rss_bytes": 6978584576,
+        "api_cpu_seconds": 16.49,
+        "api_average_cpu_percent_one_core_100": 47.5,
+        "api_peak_rss_bytes": 245264384,
+        "peak_shared_cgroup_memory_bytes": 16019841024,
+        "peak_cgroup_estimated_working_set_bytes": 11638308864,
+        "minimum_host_mem_available_bytes": 9418182656,
+        "peak_cgroup_inactive_file_bytes": 4381532160,
+        "sample_interval_seconds": 0.5,
+        "samples": 67,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 10,
+      "cache": "warm_context",
+      "round": 1,
+      "resources": {
+        "wall_seconds": 38.12,
+        "browser_cpu_seconds_sampled": 72.57,
+        "browser_average_cpu_percent_one_core_100": 190.4,
+        "browser_peak_sum_rss_bytes": 7079174144,
+        "api_cpu_seconds": 16.83,
+        "api_average_cpu_percent_one_core_100": 44.2,
+        "api_peak_rss_bytes": 248315904,
+        "peak_shared_cgroup_memory_bytes": 16526438400,
+        "peak_cgroup_estimated_working_set_bytes": 12214652928,
+        "minimum_host_mem_available_bytes": 8698576896,
+        "peak_cgroup_inactive_file_bytes": 4313911296,
+        "sample_interval_seconds": 0.5,
+        "samples": 71,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 10,
+      "cache": "cold_context",
+      "round": 2,
+      "resources": {
+        "wall_seconds": 44.527,
+        "browser_cpu_seconds_sampled": 83.59,
+        "browser_average_cpu_percent_one_core_100": 187.7,
+        "browser_peak_sum_rss_bytes": 6976466944,
+        "api_cpu_seconds": 20.34,
+        "api_average_cpu_percent_one_core_100": 45.7,
+        "api_peak_rss_bytes": 248614912,
+        "peak_shared_cgroup_memory_bytes": 16408309760,
+        "peak_cgroup_estimated_working_set_bytes": 12153114624,
+        "minimum_host_mem_available_bytes": 8719613952,
+        "peak_cgroup_inactive_file_bytes": 4255195136,
+        "sample_interval_seconds": 0.5,
+        "samples": 82,
+        "guard_violation": null
+      }
+    },
+    {
+      "concurrency": 10,
+      "cache": "warm_context",
+      "round": 2,
+      "resources": {
+        "wall_seconds": 37.175,
+        "browser_cpu_seconds_sampled": 71.49,
+        "browser_average_cpu_percent_one_core_100": 192.3,
+        "browser_peak_sum_rss_bytes": 7036055552,
+        "api_cpu_seconds": 16.06,
+        "api_average_cpu_percent_one_core_100": 43.2,
+        "api_peak_rss_bytes": 249135104,
+        "peak_shared_cgroup_memory_bytes": 16199520256,
+        "peak_cgroup_estimated_working_set_bytes": 12109905920,
+        "minimum_host_mem_available_bytes": 8638730240,
+        "peak_cgroup_inactive_file_bytes": 4182093824,
+        "sample_interval_seconds": 0.5,
+        "samples": 70,
+        "guard_violation": null
+      }
+    }
+  ],
+  "provider_profile": {
+    "provider": "SeaweedFS 4.56",
+    "volume_max": 64,
+    "segment_size_limit_mb": 16,
+    "nominal_segment_budget_mib": 1024,
+    "archive": "Orthanc 1.13.1; DICOMweb 1.24; PostgreSQL index plugin 5.0; S3 plugin 2.5.4",
+    "recovery_evidence": "docs/evidence/seaweed-capacity-recovery-local.json",
+    "recovery_evidence_sha256": "764f0696ecde96827ea384104ebed1a34318b89a72475a8d76d1ed8b55f6a95d",
+    "note": "Local bounded provider profile; benchmark began after capacity recovery and original-hash checks, with no provider or product tuning during the benchmark"
+  },
+  "prior_six_gib_guard_stop": {
+    "path": "artifacts/performance/viewer-baseline-20m.json",
+    "evidence_sha256": "9569a9f369afdf9e1083e6ef7d7e5991d3540a4a4137d69b7f9bcff0aa7ba027",
+    "completed_report": false,
+    "concurrency": 10,
+    "cache": "cold_context",
+    "failure": {
+      "type": "RuntimeError",
+      "message": "Summed Chromium process RSS exceeded the 6 GiB test guard"
+    },
+    "resources": {
+      "wall_seconds": 30.212,
+      "browser_cpu_seconds_sampled": 57.55,
+      "browser_average_cpu_percent_one_core_100": 190.5,
+      "browser_peak_sum_rss_bytes": 6948859904,
+      "api_cpu_seconds": 15.55,
+      "api_average_cpu_percent_one_core_100": 51.5,
+      "api_peak_rss_bytes": 243957760,
+      "peak_shared_cgroup_memory_bytes": 16217837568,
+      "peak_cgroup_estimated_working_set_bytes": 11707957248,
+      "minimum_host_mem_available_bytes": 9530245120,
+      "peak_cgroup_inactive_file_bytes": 4515454976,
+      "sample_interval_seconds": 0.5,
+      "samples": 58,
+      "guard_violation": "Summed Chromium process RSS exceeded the 6 GiB test guard"
+    },
+    "excluded_from_percentiles": true,
+    "note": "Summed Chrome RSS may double count shared mappings; this guard stop did not establish physical memory exhaustion. The final run explicitly declared 8 GiB RSS while keeping the physical-memory/PID/time guards.",
+    "log_path": "artifacts/performance/viewer-baseline-20m.log",
+    "log_sha256": "0036e10393cab198238a53aedf2cbaa9154348bb4b35619556d72a464783c9c1"
+  },
+  "separate_completed_one_context_run": {
+    "path": "artifacts/performance/viewer-baseline-20m-single.json",
+    "evidence_sha256": "39dc0955cc83a822396461a33cd871d3f2fa459beb4316602580948a1f8ac30c",
+    "timestamp_completed": "2026-12-04T23:50:31.542548+00:00",
+    "all_four_phases_successful": true,
+    "verified_original_frame_payloads": 160,
+    "included_in_main_percentiles": false,
+    "log_path": "artifacts/performance/viewer-baseline-20m-single.log",
+    "log_sha256": "fd5c18ebc578e1b002d3ac9b14b87d4fdde3e9da3e6054022230c9100c95e76c"
+  },
+  "limitations": [
+    "Generated mathematical phantom, not a representative clinical workload",
+    "No diagnostic accuracy, clinical calibration, SLA, cost, capacity, WAN, or durability claim",
+    "No 300 MB or 1 GB cases; no concurrent ingest or tenant-B traffic during this benchmark",
+    "No archive/OS cold-cache reset; shared-host background work may affect results",
+    "Low sample count; nearest-rank p95 is descriptive only",
+    "CPU sampling can miss the last fraction of short-lived child process CPU",
+    "Browser instrumentation includes canvas pixel readbacks and 0.5-second process sampling",
+    "No comparison of latency scaling with the earlier 544 KB runtime batch; final policy/native-package changes occurred between cases",
+    "The load-generator RSS ceiling is a measurement guard, not an application memory or production concurrency limit"
+  ],
+  "log_path": "artifacts/performance/viewer-baseline-20m-8g-guard.log",
+  "log_sha256": "9df7cf2e1c07c184e6a50d53a0c9cdb9099c782f50b25c3369353b293bf0f383"
+}

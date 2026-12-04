@@ -350,7 +350,7 @@
       }
     }
   ],
-  "qualification": "This run predates the final official python-magic wheel compatibility swap. Its native file-type dependency was not separately sampled. It does not claim that later package batch was benchmarked.",
+  "qualification": "This run predates the final official python-magic wheel compatibility swap and final gateway policy-validation batch. Its native file-type dependency was not separately sampled. It does not claim that later runtime batch was benchmarked.",
   "limitations": [
     "Tiny generated phantom, not a representative clinical workload",
     "No diagnostic accuracy, clinical calibration, SLA, cost, capacity, WAN, or durability claim",
