@@ -1,0 +1,33 @@
+{
+  "upstream": "https://github.com/ohcnetwork/care.git",
+  "base_commit": "cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0",
+  "integration_head": "f10e3167107b73a0a568b2968c645bc84f5b24c9",
+  "integration_tree": "bd6bdb55df1eab4c9c32da2b8a2f27d4e0283ce3",
+  "commits": [
+    "64c7d436a3b2b07f9ede1c967d8376f6022cb200",
+    "074ac0ac0b253c1e26c9c7f934f7d23b9cb0e4c9",
+    "f10e3167107b73a0a568b2968c645bc84f5b24c9"
+  ],
+  "patches": [
+    "0001-Fix-service-request-category-from-activity-classific.patch",
+    "0002-Preserve-final-diagnostic-reports-and-create-explici.patch",
+    "0003-Emit-Django-logout-signal-after-validated-JWT-logout.patch"
+  ],
+  "validation": {
+    "runtime": {
+      "python": "3.13.18",
+      "django": "6.0",
+      "dependencies": "exact upstream Pipfile.lock packages + dev-packages"
+    },
+    "core_suite": {
+      "command": "bash scripts/host_manage.sh test --keepdb --parallel 4 --shuffle=8037165706 --noinput",
+      "tests": 2992,
+      "outcome": "passed",
+      "elapsed_seconds": 549.988,
+      "plugin_enabled": false,
+      "log": "artifacts/host/full-core-after-static.log"
+    },
+    "schema_check": "No changes detected",
+    "patch_apply_check": "passed against untouched exact base"
+  }
+}

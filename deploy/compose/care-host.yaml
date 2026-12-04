@@ -1,0 +1,32 @@
+name: care-imaging-host
+# Local synthetic integration only. These known credentials must never be used
+# for a deployed clinical system. Application runs in the pinned CARE worktree.
+services:
+  db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_USER: care_imaging
+      POSTGRES_PASSWORD: synthetic_only
+      POSTGRES_DB: care_imaging
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - care-host-db:/var/lib/postgresql/data
+      - ./host-init.sql:/docker-entrypoint-initdb.d/20-imaging-app-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U care_imaging -d care_imaging"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    ports:
+      - "127.0.0.1:56379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  care-host-db:
