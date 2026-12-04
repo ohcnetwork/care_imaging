@@ -1,57 +1,86 @@
-# CARE Imaging — M0
+# CARE Imaging
 
-New clean-room discovery repository and synthetic Orthanc/OHIF interoperability
-harness. **No clinical plugin has been implemented or installed.** Work is local
-on branch `m0-discovery`; nothing has been pushed or published.
+A new imaging workflow running inside the real CARE frontend and backend, with
+private Orthanc archives and a configured upstream OHIF workstation. The local
+preview contains generated synthetic data only.
 
-Start with the [M0 report](docs/m0-report.md), [decision log](docs/decision-log.md),
-[limitations and M1 gates](docs/limitations.md). Backend/frontend discovery records
-exact source references; `hosts.lock.json` freezes both inspected default branches
-and separately identified release candidates. No released compatibility pair is
-claimed. The excluded radiology repositories are neither dependencies nor sources.
+The implemented workflow covers catalogue orders/accessions, technician and
+radiologist worklists, scheduling, DICOM import, identity reconciliation,
+acquisition review, QC, viewing, CARE report finalization and separate amendments.
+Unordered imports can be reconciled directly to an authorized patient without
+creating an artificial ServiceRequest.
 
-## Reproduce host discovery
-
-Requires Python 3.12+ and Git with public GitHub access. No CARE dependencies,
-plugins, database, fixture loader or clinical service is installed by these commands.
-Run from this repository:
+For this prepared workspace:
 
 ```sh
-python scripts/fetch_hosts.py ../host-references
-python -m unittest discover -s tests/discovery -v
+bash scripts/integration.sh status
+bash scripts/integration.sh up
 ```
 
-The fetcher refuses existing dirty or mismatched checkouts; it never resets them.
-If references already live elsewhere, set `CARE_SOURCE` and `CARE_FE_SOURCE` when
-running tests. Nineteen probes characterize pinned source and demonstrate gaps.
-They do not pass any clinical, tenant-isolation or runtime host-compatibility gate.
-The proposed real CARE report regression tests are stored under `docs/proposals/`
-and have not been run against Django/PostgreSQL.
+The private Cloud preview serves CARE on port 3000; the local entry is
+`http://127.0.0.1:3000/imaging`. Demo sign-in and resource IDs are in the private
+`artifacts/integration/seed-a.json`. Generated demo and archive credentials stay
+in ignored private artifacts; the disposable local database profile has explicit
+synthetic development credentials.
+[Setup and safety checks](docs/runbooks/integration.md) describe the full component
+sequence and `bash scripts/integration.sh setup`. Prepared-runtime replay and
+component builds have been exercised; a clean-machine full bootstrap is unverified.
 
-## Reproduce synthetic archive/viewer proof
-
-See [runtime proof instructions and evidence](docs/runtime-proof.md). This uses
-only generated CT data and loopback endpoints, with immutable upstream image pins
-and hash-locked proof dependencies. It is not a CARE-authenticated gateway. Do not
-upload patient data or expose this fixture on a network. It does not touch existing
-CARE deployments or replace their plugins. No service preview is opened by scripts.
-
-## Review map
-
-| Artifact | Purpose |
+| Component | Implemented behavior |
 |---|---|
-| [Backend discovery](docs/discovery/backend.md) | Plugin mount, permissions, database/auth/workers, clinical resources and gaps |
-| [Frontend discovery](docs/discovery/frontend.md) | Federation, released/develop ABI difference, UI slots and separate FE proposal |
-| [Upstream review](docs/discovery/upstreams.md) | Image/source pins, no-AI finding, license and supply-chain limits |
-| [ADRs](docs/adr/) | Clean-room scope, deployment-per-tenant isolation and integration gates |
-| [Threat model](docs/security/threat-model.md) | Trust boundaries and pending security acceptance cases |
-| [API draft](docs/architecture/api-draft.md) | Proposed routes/session contracts, not working endpoints |
-| [Conformance matrix](docs/conformance/initial-matrix.md) | Tested profile versus untested/unsupported transactions |
-| [Core report proposal](docs/proposals/core-report-integrity.md) | Separately reviewable generic core protection and regression target |
+| Backend | Independent Python package, `/api/care_imaging/`, actual CARE authorization and clinical resources |
+| Frontend | `care_imaging_fe` ESM federation artifact, CARE chrome/primitives/localization, patient/encounter/order entry points |
+| Workflow | Active clinical orders, idempotent accession creation, separate fulfillment/availability/report states, STAT sorting, assignment, schedule conflict checks |
+| Ingestion | Bounded spool, original checksums/readback receipts, issuer/identity review, conflicting-SOP quarantine, late-image grant/QC invalidation, cancellation/idempotency guards |
+| Viewer | Short HttpOnly study grants, per-request membership checks, rewritten metadata links, internal Nginx streaming, CSP and expiry/revocation cleanup |
+| Reporting | Core DiagnosticReport authority, protected final content/source provenance, explicit versioned amendments and QC/available-study gates |
+| Storage | Orthanc 1.13.1, DICOMweb 1.24, PostgreSQL index 5.0, S3 plugin 2.5.4; maintained SeaweedFS 4.56 local profile |
+| Optional edge | Linux queue/relay, scoped device credentials, actual C-ECHO/C-STORE/MWL/Storage Commitment/MPPS and fail-closed worklist lease proofs |
+| Operations | Encrypted consistent backup and isolated restore drill, guarded archive Helm templates, dependency/notice evidence |
 
-M1 expansion stops at the documented failed assumptions. Choose and test the host
-release pair, review core clinical/event/UI gaps, and resolve the maintained no-AI
-viewer distribution before claiming the secure clinical slice. No production
-deployment, destructive clinical action, migration or external publication is
-authorized by this deliverable. New original code is MIT; upstream licenses remain
-separate and require a distribution review before shipping.
+The image profile is single-frame Explicit VR Little Endian, 16-bit MONOCHROME2 CT
+with required geometry. Upstream OHIF 3.13.18 / Cornerstone 5.6.8 supply stack
+viewing and guarded MPR. MPR rejects incomplete/nonuniform series and decoded
+volumes over 128 MiB. Length annotations are temporary. Other modalities,
+compressed/multiframe data, persisted SR/SEG measurements and clinical calibration
+need separate validated profiles. Unsupported ingestion is rejected explicitly.
+
+The maintained viewer uses upstream app/core/UI with supported custom packaging
+and a new CARE mode/extension. Its frozen installed graph excludes AI packages;
+upstream runtime source is unchanged. [Viewer evidence](docs/upstream-current-selection.md).
+
+| Review/evidence | Location |
+|---|---|
+| Exact host bases and generic core changes | [CARE patches](host-changes/care/README.md), [FE patches](host-changes/care_fe/README.md), their `series.json` files |
+| Actual clinical browser journey | [Ordered workflow](tests/e2e/integrated_workflow.py), [unordered workflow](tests/e2e/unordered_import.py), ignored result/screenshot artifacts |
+| API/gateway/tenant/concurrency attacks | [Tests](tests/security/), [findings](docs/security/implementation-findings.md) |
+| API and client contract | [OpenAPI](contracts/openapi.yaml), [generated types](frontend/src/api/generated.ts) |
+| Frontend checks | [Validation](frontend/VALIDATION.md) |
+| Provider review | [Maintenance decision](docs/adr/0005-object-store-maintenance.md), [storage validation](docs/adr/0006-synthetic-maintained-storage-validation.md), [runbook](docs/runbooks/archive-storage.md) |
+| Backup/recovery | [Current SeaweedFS restore](docs/runbooks/seaweed-restore.md), [historical profile](docs/runbooks/restore.md) |
+| Kubernetes scope | [Chart](deploy/helm/tenant-archive/README.md) |
+| Historical discovery | [M0](docs/m0-report.md) |
+| Current rollout boundaries | [Limitations](docs/limitations.md) |
+| Final review and evidence index | [Integrated build](docs/implementation-review.md) |
+| Executed interoperability profile | [Current profile](docs/conformance/current-profile.md) |
+
+Two separately configured CARE deployments deliberately collide on user/patient,
+accession and DICOM identifiers while using distinct databases, signing keys and
+archives. No shared-runtime tenant database routing is claimed. Shared development
+OS/Redis infrastructure is not a production identity boundary.
+
+The validated CT catalogue is an explicit, tenant-bound ActivityDefinition map.
+Other imaging activities show an unconfigured protocol and cannot be imported,
+scheduled or sent to a modality by inferring CT from their classification/title.
+Ordinary viewer grants allow scoped viewing, with original DICOM export denied.
+
+MinIO is retained only as a historical compatibility fixture: its community
+repository is archived. The maintained profile and guarded synthetic copy preserve
+the original source objects and verified CARE receipts/links. No existing user
+clinical data or pre-existing imaging plugin was migrated.
+
+All work is local and reviewable. No organization repository, production deployment
+or external publication was created. Clinical rollout requires the remaining
+validation and operational decisions. New code is MIT; upstream artifacts retain
+their licenses and distribution obligations. The excluded radiology repositories
+are neither sources nor dependencies.

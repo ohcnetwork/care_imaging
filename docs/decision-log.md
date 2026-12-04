@@ -1,6 +1,8 @@
 # Decision log
 
-2026-12-04; local M0 work only. References remain frozen to the discovery SHAs.
+The first ten rows record historical M0 findings on 2026-12-04 UTC. References
+remain frozen to the discovery SHAs; implementation uses separate patched host
+worktrees. Later rows record the subsequently authorized local integration.
 
 | ID | Finding/decision | Evidence | Consequence |
 |---|---|---|---|
@@ -19,7 +21,22 @@ User authorized considering core backend changes and a separate frontend PR. Thi
 does not make a source patch implicit or waive the requested separate review. No
 remote PR or organization repository is created during this local deliverable.
 
-Next reviews: choose a released host baseline, review generic reporting/event/UI
-contracts, select maintainable no-AI viewer distribution, then begin small M1
-changes with security tests. Runtime test failures and exact evidence are recorded
-in the M0 report/runtime runbook rather than converted into unsupported claims.
+## Local implementation decisions, 2026-12-05 IST
+
+| ID | Finding/decision | Evidence | Consequence |
+|---|---|---|---|
+| D11 | User authorized building and showing the integration inside CARE | Subsequent task instruction; AGENTS.md | Implement only in isolated new package/host worktrees; no publication or production deployment |
+| D12 | Generic core changes preserve final reports, explicit amendments, validated logout and nullable encounters | `host-changes/care/` exact patch series, host regression logs | Core clinical resources remain authoritative; plugin startup requires the reviewed report-validation registry |
+| D13 | No existing durable order hook was demonstrated | New transactional plugin outbox, post-commit handler, replay/reconciliation tests | Tenant/archive-bound jobs and repair commands; shared-runtime worker routing remains unsupported |
+| D14 | A maintained OHIF build can exclude inference packages using supported package/mode configuration | `docs/upstream-current-selection.md`, frozen graph and actual frame/MPR proof | OHIF 3.13.18 / Cornerstone 5.6.8; no upstream runtime-source fork, persistent annotations or broad modality claim |
+| D15 | MinIO community repository was archived | ADRs 0005/0006, official repository observation, real SeaweedFS tests | Historical MinIO is explicit opt-in; maintained SeaweedFS is the validated local default behind the same Orthanc adapter |
+| D16 | Initial pinned CARE dependencies had known advisories and an incompatible native-wheel tag | ADR 0007, separate core patches, isolated and live package checks/audits | Official compatible versions and explicit native libmagic; no wheel retagging or weakened upload MIME validation |
+| D17 | CARE ActivityDefinition has no inspected typed modality field | Trusted tenant-bound protocol map and unconfigured-order tests | No CT inference from titles/classification; only explicitly configured validated CT procedures enter ingestion/scheduling/MWL |
+| D18 | Ordinary viewer routes could expose original DICOM without a separate export policy | Security tests and narrow route/metadata fix | Deny bare study/series/original-instance downloads; scoped metadata, frames and supported bulk retrieval remain viewing capabilities |
+| D19 | Technician fulfillment is distinct from clinical order/report authoring | Actual CARE permissions plus plugin workflow permission, role regression tests | Operational transitions require read + workflow authority; verification/communication retain core report-write authority |
+| D20 | A snapshot inventory changed during an overlapping synthetic upload | Rejected candidate retained; current-provider restore runbook/evidence | Inventory is authoritative only after owned writers stop and two stable archive polls; accepted restore preserved all 113 originals and tenant B |
+
+Current rollout gates are in `docs/limitations.md`. Complete test outcomes are
+reported separately from source/configuration decisions. The old discovery
+findings remain visible; resolved gates are not rewritten as if they had passed
+at M0. No remote PR or organization repository has been created.

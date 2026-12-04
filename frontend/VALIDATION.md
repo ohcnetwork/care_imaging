@@ -99,7 +99,12 @@ The first capture harness expected a link where the actual encounter table has a
 button; that assertion was corrected, and the retained failed attempt is labeled
 in artifacts/frontend. A later nullable-request browser check encountered an
 older fixture with no resolvable ActivityDefinition, before reaching the nullable
-identity branch. A valid existing edge fixture is queued for that short read-only
-positive control after the coordinated storage-provider restart. No passing
-nullable browser result is claimed here yet; type checking, 48 host unit tests
-and the separate patch application/tree check passed.
+identity branch. After provider recovery, the complete read-only UI proof passed
+at 2026-12-04T23:46:26 UTC in an Asia/Kolkata context. Ten checks included an
+existing valid-AD encounterless request, patient history action/route,
+core/encounter entry buttons and reconciliation/admin without alerts. No page
+errors or external requests occurred. The result and log are
+`artifacts/integration/care-final-ui-proof.json` and
+`artifacts/frontend/final-ui-proof.log`; the earlier failed attempts remain.
+The optional configurable encounter widget was not enabled through a newly edited
+workspace, so workspace-configuration behavior remains unverified.

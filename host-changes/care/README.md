@@ -35,20 +35,29 @@ original lock. After the security and nullable-encounter changes, the complete
 plugin-disabled suite passed **3,004 tests in 365.639 seconds** on Python
 3.13.18, Django 6.0.8 and DRF 3.18.2, four workers, seed `8037165706`. Separate
 focused suites passed 58 auth/report/schema tests and 39 ServiceRequest tests;
-30 enabled-plugin workflow/edge tests passed in a different test database.
-The isolated and live audits reported zero known advisories across 164 packages.
+34 enabled-plugin workflow/edge tests passed in a different test database.
+The security-only isolated/live audits reported zero known advisories in 162
+audited packages, skipping the editable first-party plugin and custom magic
+distribution. The final official-native isolated audit covers 163 packages and
+skips only the first-party plugin; it also reports zero known advisories.
 
 The seventh native dependency patch passed package checks, real PDF MIME smoke
-and 27 file/referral API tests in 15.642 seconds. Its complete 3,004-test rerun
-is recorded separately; see the current result in `series.json`. Container
+and 27 file/referral API tests in 15.642 seconds. Its complete suite then passed
+**3,004 tests in 400.332 seconds**, with the same seed and an independent
+exit-code/result JSON. See `series.json`. Container
 Dockerfiles include libmagic1, but new CARE image builds were not run.
 
 The maintained synthetic A/B web runtime was stopped at a coordinated writer
 checkpoint and upgraded to the tested security lock. All applicable lock
 versions matched, pydicom became 3.0.2 and nine prepared-runtime checks passed.
 Credentials, clinical records, archive endpoints and isolation configuration
-were preserved. Final native wheel update and HTTP/browser results are recorded
-separately from the isolated tests. Logs are under ignored
+were preserved. The final native update, migration0003, roles and narrow six-AD configuration
+passed all ten stages in 40.383 seconds; no full seed ran. Both tenants retain
+separate databases/cache namespaces and private tenant-bound protocol files.
+The final live package check passes and its audit covers 163 distributions,
+skipping only first-party editable care-imaging, with zero known advisories.
+Final HTTP/browser results are recorded separately from the isolated tests.
+Logs are under ignored
 `artifacts/supply-chain/security-upgrade/`.
 
 An initial baseline full run required collectstatic for the error-page favicon;

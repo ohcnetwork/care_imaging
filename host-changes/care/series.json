@@ -31,20 +31,38 @@
     "focused_tests": {
       "core_auth_report_schema": 58,
       "service_request_optional_encounter_and_existing": 39,
-      "enabled_plugin_workflow_edge": 30,
-      "outcome": "passed"
+      "enabled_plugin_workflow_edge": 34,
+      "outcome": "passed",
+      "independent_security": 46,
+      "plugin_log": "artifacts/backend-final-tests.log",
+      "security_log": "artifacts/security-api-tests.log"
     },
     "audit": {
       "tool": "pip-audit==2.9.0",
-      "packages_inspected": 164,
+      "packages_listed": 164,
+      "packages_inspected": 163,
+      "skipped": [
+        {
+          "name": "care-imaging",
+          "reason": "first-party editable distribution"
+        }
+      ],
       "known_vulnerabilities": 0,
-      "log": "artifacts/supply-chain/security-upgrade/audit-after.json"
+      "log": "artifacts/supply-chain/security-upgrade/magic-audit-isolated.json"
     },
     "core_suite": {
-      "state": "running",
+      "state": "passed",
       "tests_expected": 3004,
       "command": "manage.py test --keepdb --parallel 4 --shuffle=8037165706 --noinput",
-      "log": "artifacts/supply-chain/security-upgrade/full-tests-magic.log"
+      "log": "artifacts/supply-chain/security-upgrade/full-tests-magic.log",
+      "tests": 3004,
+      "outcome": "passed",
+      "elapsed_seconds": 400.332,
+      "runner_elapsed_seconds": 408.475,
+      "returncode": 0,
+      "plugin_enabled": false,
+      "shuffle_seed": 8037165706,
+      "result_json": "artifacts/supply-chain/security-upgrade/full-tests-magic-result.json"
     },
     "live_runtime_security_cutover": {
       "state": "passed",
@@ -54,11 +72,24 @@
       "pydicom": "3.0.2",
       "all_nine_runtime_health_checks": true,
       "data_and_credentials_preserved": true,
-      "audit_packages_inspected": 164,
+      "audit_packages_inspected": 163,
       "audit_known_vulnerabilities": 0,
-      "audit_log": "artifacts/supply-chain/security-upgrade/audit-live.json",
-      "package_platform_check": "open: inherited python-magic 0.4.28 CPython 3.12 wheel on Python 3.13",
-      "native_magic_update": "pending isolated full suite and coordinated tiny wheel update"
+      "audit_log": "artifacts/supply-chain/security-upgrade/audit-final-live.json",
+      "package_platform_check": "passed: No broken requirements found",
+      "native_magic_update": "passed; official python-magic 0.4.27",
+      "audit_packages_listed": 164,
+      "audit_skipped": [
+        "care-imaging (editable first-party)"
+      ],
+      "native_smoke": "passed: libmagic.so.1 identifies synthetic application/pdf",
+      "all_ten_stages": "passed",
+      "batch_elapsed_seconds": 40.383,
+      "plugin_migration": "0003_unconfigured_modality applied to both tenants",
+      "protocol_bindings": "six exact existing synthetic ADs per tenant; private 0600 tenant-bound files",
+      "staff_fixture": "new isolated non-superuser Staff identity; existing credentials untouched",
+      "result_json": "artifacts/supply-chain/security-upgrade/final-cutover-result.json",
+      "runtime_contract": "artifacts/supply-chain/security-upgrade/final-runtime-contract.json",
+      "sbom": "artifacts/supply-chain/security-upgrade/care-python-final-live.cdx.json"
     },
     "schema_check": "No changes detected",
     "patch_apply_check": "Passed cumulative seven-patch git am in a fresh exact-base worktree; resulting tree is identical",
@@ -76,12 +107,21 @@
     "native_magic": {
       "python_magic": "0.4.27",
       "pypi_wheel_sha256": "c212960ad306f700aa0d01e5d7a325d20548ff97eb9920dcd29513174f0294d3",
-      "pip_check": "passed in isolated environment",
+      "pip_check": "passed in isolated and live environments",
       "native_libmagic": "libmagic.so.1",
       "synthetic_mime": "application/pdf",
       "file_upload_api_tests": 27,
       "elapsed_seconds": 15.642,
-      "docker_build": "not run"
+      "docker_build": "not run",
+      "full_core_suite": "3004 passed in 400.332 seconds",
+      "isolated_audit": {
+        "packages_listed": 164,
+        "packages_audited": 163,
+        "skipped": [
+          "care-imaging (editable first-party)"
+        ],
+        "known_vulnerabilities": 0
+      }
     }
   },
   "baseline_validation": {

@@ -108,15 +108,31 @@ ServiceRequests without encounters. A separate environment passed the complete
 3,004-test suite in 365.639 seconds (same seed). The live synthetic A/B processes
 were then synchronized to the identical lock at a coordinated writer checkpoint;
 all 160 applicable versions matched, pydicom was updated to 3.0.2, and all nine
-prepared-runtime health checks passed. The live audit found zero known advisories
-across 164 packages. Clinical records, credentials, database/cache namespaces and
+prepared-runtime health checks passed. The security-only live audit found zero known advisories in 162 audited
+packages (164 listed; editable first-party plugin and custom magic skipped).
+Clinical records, credentials, database/cache namespaces and
 maintained Seaweed archive endpoints were preserved.
 
-The inherited CARE python-magic 0.4.28 custom wheel is tagged for Python 3.12;
-CARE uses Python 3.13. Runtime MIME detection and tests pass, but pip/uv platform
-checks flag it. This packaging limitation remains open. Exact pins, the Anymail
-SES compatibility decision and evidence are in
-[ADR 0007](../adr/0007-python-security-baseline.md) and ignored
-`artifacts/supply-chain/security-upgrade/`. Do not present a fresh bootstrap,
-released-host compatibility, package-platform gate or production upgrade as
-validated by these local results.
+The seventh patch replaces the inherited Python 3.12-only custom magic artifact
+with official PyPI python-magic 0.4.27 and explicit Linux libmagic. The final
+isolated environment passed pip check, real PDF detection, 27 file/referral API
+tests and all 3,004 core tests in 400.332 seconds. Its audit covered 163 packages,
+skipping only the editable first-party plugin, with zero known advisories.
+
+The final coordinated live update passed ten stages in 40.383 seconds: native
+package sync/check/smoke, each tenant's migration 0003, permission registration
+and narrow trusted synthetic protocol configuration, then web restart. No full
+seed command ran. Staff fixtures are private separate users; existing clinical
+states, reports, images and doctor credentials were preserved. Both tenants
+retained separate database/cache namespaces and six tenant-bound mode 0600
+protocol mappings. All 160 applicable lock versions match; final live pip check
+and native MIME smoke pass. Final live audit: 164 listed, 163 audited, only the
+editable first-party package skipped, zero known advisories. A fresh live SBOM
+was generated. All nine health checks and prepared `up` replay pass.
+
+Exact pins, the Anymail SES compatibility decision and evidence are in
+[ADR 0007](../adr/0007-python-security-baseline.md), `host-changes/care/series.json`
+and ignored `artifacts/supply-chain/security-upgrade/`. New CARE Docker image
+builds and a clean-machine complete bootstrap were not run. Released-host
+compatibility, other native platforms and production deployment remain separate
+gates. Final HTTP/browser results are recorded by the independent security tests.

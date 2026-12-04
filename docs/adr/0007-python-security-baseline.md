@@ -63,17 +63,24 @@ insufficient facility access; no fabricated encounter is required.
 ## Executed validation
 
 A new `.venv-security` isolated the upgrade from live CARE processes. All 160
-applicable lock entries matched its installed versions. The audit inspected 164
-packages and reported **zero known vulnerabilities**. Both advisory JSON and a
+applicable lock entries matched its installed versions. The final official-native
+audit listed 164 distributions, audited 163 and
+skipped the first-party editable care-imaging package. It reported **zero known
+vulnerabilities** in audited packages. Earlier security-only scans audited 162:
+they additionally skipped the custom python-magic 0.4.28 release absent from
+PyPI, which motivated the final official-distribution fix. Advisory JSON and a
 CycloneDX SBOM were generated; this is a time-bounded database result, not an
 absence-of-vulnerabilities guarantee.
 
 - 58 focused authentication/report/schema tests passed.
 - 39 new and existing ServiceRequest tests passed.
-- All 30 enabled-plugin workflow/edge tests passed in a separate test database.
+- All 46 independent plugin security tests passed on the final source.
+- All 34 enabled-plugin workflow/edge tests passed in a separate test database.
 - Before the native wheel follow-up, the complete plugin-disabled core suite
   passed: **3,004 tests in 365.639 s**,
   four workers, shuffle seed `8037165706`.
+- The final seven-patch suite passed **3,004 tests in 400.332 s** with that same
+  seed, exact source `da120d0`, and an independently recorded exit status of zero.
 - `makemigrations --check --dry-run`: no changes detected.
 - Seven patches replayed with `git am` into a fresh exact-base worktree; its tree
   exactly matches `d2e806ce4ae33b1faac2b965f9ff52a3ed59861e`.
@@ -84,12 +91,12 @@ only the subsequent complete 3,004-test run supports this acceptance claim.
 
 Reproducible logs, lock delta, installed-version comparison, advisory JSON and
 SBOM are under ignored `artifacts/supply-chain/security-upgrade/`. The source
-patches and `host-changes/care/series.json` are reviewable committed artifacts.
+patches and `host-changes/care/series.json` are reviewable source artifacts.
 Live-runtime dependency cutover and independent HTTP/browser results are recorded
 separately from the isolated suite; they must pass before claiming final-runtime
 validation. Released host compatibility and production rollout remain unproven.
 
-## Final runtime and inherited package metadata limit
+## Final native runtime
 
 After the isolated suite passed and all clinical/UI/performance writers reached
 a checkpoint, only the two tracked synthetic CARE web processes were stopped.
@@ -110,6 +117,25 @@ resolution and actual synthetic PDF detection before provisioning databases.
 In the isolated final environment, pip check passes, real PDF detection passes,
 and 27 file/referral API tests passed in 15.642 seconds. The existing JPEG upload
 test now supplies a false text/plain client hint and verifies real byte-derived
-image/jpeg. The complete final-lock suite is rerunning before the tiny live
-wheel update. Container source includes the explicit native package, but new
+image/jpeg. The complete final-lock suite then passed all 3,004 tests.
+
+At the final coordinated writer checkpoint, the native update, plugin migration
+0003, permission sync, narrow six-AD configuration and web restart passed all
+ten stages in 40.383 seconds. Existing clinical states, report content, image
+objects and doctor credentials were preserved; no full seed ran. New separate
+Staff fixtures were generated for live permission checks. Both clinical database
+and cache namespaces remain separate, protocol bindings match each tenant, and
+protocol/Staff files are mode 0600. All 160 applicable lock versions match the
+live runtime. pip check and native MIME smoke pass. The final live audit lists
+164 distributions, audits 163 and skips only first-party editable care-imaging;
+zero known advisories were reported and a fresh CycloneDX SBOM was generated.
+All nine runtime checks and the prepared `up` replay pass without any action.
+
+Container source includes the explicit native package, but new
 Docker image builds and Windows/macOS support were not validated.
+
+A native-wheel full rerun lost its active runner during an execution-runtime /
+turn interruption and produced no complete result. Its log was preserved as
+`full-tests-magic-interrupted-*.log`, with an explicit incomplete-result record.
+The exact frozen source was restarted under an independent detached runner with
+a separate exit-code/result JSON; no partial run is counted as acceptance.
