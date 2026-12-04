@@ -1126,3 +1126,13 @@
   font-size: 11px;
   color: var(--ci-muted);
 }
+
+.ci-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ci-fieldset:disabled {
+  opacity: 0.75;
+}

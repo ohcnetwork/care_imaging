@@ -42,6 +42,8 @@ export interface Order {
   accession: string;
   procedure: string;
   modality: string;
+  protocol_configured?: boolean;
+  permissions?: Partial<Record<OrderPermission, boolean>>;
   status: string;
   priority: string;
   scheduled_at: string | null;
@@ -59,6 +61,10 @@ export interface Order {
   created_at: string;
   updated_at: string;
 }
+export type OrderPermission =
+  | "can_manage_imaging_workflow"
+  | "can_write_diagnostic_report"
+  | "can_import_imaging";
 export interface Report {
   id: string;
   status: string;

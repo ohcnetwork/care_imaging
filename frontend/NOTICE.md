@@ -13,3 +13,11 @@ utility CSS without global preflight and adds only scoped `ci-*` styles.
 The official @originjs/vite-plugin-federation build plugin and generated runtime
 helpers retain the Mulan Permissive Software License, Version 2. Its full text is
 preserved in LICENSES/MulanPSL-2.0.txt.
+
+This MIT grant covers new CARE Imaging frontend code and the listed CARE UI
+source. Independently licensed installed dependencies retain their own licenses;
+it does not relicense upstream artifacts. The exact versions and upstream
+licenses are recorded by package-lock.json and the generated SBOM.
+
+The production asset distribution includes LICENSE, CARE-UI-LICENSE, this NOTICE,
+and LICENSES/MulanPSL-2.0.txt through Vite's supported public directory copying.

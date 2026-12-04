@@ -600,8 +600,6 @@ export interface components {
         CreateOrderInput: {
             /** Format: uuid */
             service_request_id: string;
-            /** @default CT */
-            modality: components["schemas"]["ModalityEnum"];
         };
         CredentialIssued: {
             /** Format: uuid */
@@ -729,11 +727,6 @@ export interface components {
             detail: string;
             byte_count?: number;
         };
-        /**
-         * @description * `CT` - CT
-         * @enum {string}
-         */
-        ModalityEnum: "CT";
         MppsAccepted: {
             accepted: boolean;
             duplicate: boolean;
@@ -745,6 +738,10 @@ export interface components {
             status: components["schemas"]["StatusEnum"];
         };
         OrderDetail: {
+            protocol_configured: boolean;
+            permissions: {
+                [key: string]: boolean;
+            };
             /** Format: uuid */
             id: string;
             /** Format: uuid */

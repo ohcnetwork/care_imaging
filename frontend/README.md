@@ -36,7 +36,7 @@ localStorage or service worker caches. The existing CARE JWT is read according t
 its inspected authentication contract. Server responses remain authoritative for
 every permission, workflow gate, tenant and patient relationship.
 
-The source reuse and third-party notices are in NOTICE.md. CI/browsers must test
+The source reuse and third-party notices are in LICENSE and NOTICE (also documented in NOTICE.md); Vite includes the applicable license files in the asset distribution. CI/browsers must test
 the remote inside the actual host; isolated URL-helper tests do not prove clinical
 workflows or gateway enforcement.
 

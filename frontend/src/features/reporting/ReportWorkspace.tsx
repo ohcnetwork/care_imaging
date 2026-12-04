@@ -6,6 +6,7 @@ import { ArrowLeft, FileCheck2, Save, ShieldCheck } from "lucide-react";
 import { useImaging, useImagingQuery } from "../../context";
 import { imagingPath, reportRoot, request, segment } from "../../api/client";
 import type { Order, Page, Report } from "../../api/types";
+import { hasOrderPermission } from "../../api/permissions";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Textarea } from "../../components/ui/textarea";
@@ -46,7 +47,12 @@ function ReportEditor({
   facilityId: string;
   order: Order;
 }) {
-  const { t, key } = useImaging();
+  const { t, key, config } = useImaging();
+  const canWriteReport = hasOrderPermission(
+    order,
+    config?.permissions,
+    "can_write_diagnostic_report",
+  );
   const cache = useQueryClient();
   const available = useMemo(
     () => order.studies.filter((s) => s.availability === "available"),
@@ -296,10 +302,13 @@ function ReportEditor({
             {report.data && <Status value={report.data.status} />}
           </div>
           <p className="ci-muted">
-            {t(
-              "Saved in CARE DiagnosticReport. Clinical access and finalization are enforced by the server.",
-            )}
+            {t("Review and save the clinical interpretation.")}
           </p>
+          {!canWriteReport && (
+            <p className="ci-callout">
+              {t("You have read-only access to this report.")}
+            </p>
+          )}
           {versions.length > 0 && (
             <label>
               {t("Report version")}
@@ -355,7 +364,12 @@ function ReportEditor({
                     setConclusion(e.target.value);
                     setDirty(true);
                   }}
-                  readOnly={final || save.isPending || amend.isPending}
+                  readOnly={
+                    !canWriteReport ||
+                    final ||
+                    save.isPending ||
+                    amend.isPending
+                  }
                   required
                 />
               </label>
@@ -388,7 +402,9 @@ function ReportEditor({
                       variant="outline"
                       size="sm"
                       type="button"
-                      disabled={!!pendingLink || amend.isPending}
+                      disabled={
+                        !canWriteReport || !!pendingLink || amend.isPending
+                      }
                       onClick={() => setAmendOpen(true)}
                     >
                       {t("Amend report")}
@@ -401,6 +417,7 @@ function ReportEditor({
                     variant="outline"
                     type="submit"
                     disabled={
+                      !canWriteReport ||
                       save.isPending ||
                       !!pendingLink ||
                       reports.isLoading ||
@@ -415,6 +432,7 @@ function ReportEditor({
                   <Button
                     type="button"
                     disabled={
+                      !canWriteReport ||
                       !report.data ||
                       !available.length ||
                       save.isPending ||
@@ -461,7 +479,9 @@ function ReportEditor({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={amend.isPending || !reason.trim()}
+                  disabled={
+                    !canWriteReport || amend.isPending || !reason.trim()
+                  }
                 >
                   {t("Create amendment")}
                 </Button>
@@ -501,7 +521,10 @@ function ReportEditor({
                   size="sm"
                   type="button"
                   disabled={
-                    save.isPending || amend.isPending || retryLink.isPending
+                    !canWriteReport ||
+                    save.isPending ||
+                    amend.isPending ||
+                    retryLink.isPending
                   }
                   onClick={() => retryLink.mutate()}
                 >
@@ -517,7 +540,7 @@ function ReportEditor({
             <ShieldCheck size={15} />
             <p>
               {t(
-                "Finalization records the CARE actor and time. This workspace does not claim a digital signature or critical finding acknowledgement.",
+                "Final reports are preserved. Changes create a new report version.",
               )}
             </p>
           </div>

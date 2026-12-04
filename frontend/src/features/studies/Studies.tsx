@@ -204,7 +204,7 @@ export function Viewer({
           <div className="ci-viewer-toolbar">
             <span>
               <ShieldCheck size={14} />
-              {t("Study-scoped viewer session")}
+              {t("Study viewer")}
             </span>
             <div>
               <Button

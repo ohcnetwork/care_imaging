@@ -66,3 +66,40 @@ create/finalize request. The initial draft path checks the current core list bef
 POST. This is not distributed draft-create idempotency; the host has no inspected
 general idempotency-key contract. Fault-injection browser evidence remains owned
 by the integrated test suite.
+
+Final source verification (2026-12-04): generated the API from the final validated
+OpenAPI document; `npm run typecheck`, `npm run lint` and all 6 focused tests passed.
+The added regressions cover resource-specific permission precedence and absent
+protocol configuration. A separate Vite output in
+`artifacts/frontend/remote-final-build` passed the federation-reference and
+required-notice checks; active assets were kept unchanged until the coordinated
+runtime promotion. Logs are under `artifacts/frontend/final-*.log`.
+
+The order UI uses the server's per-order workflow, report and import permissions.
+An explicitly unconfigured protocol displays “Modality not configured” and blocks
+schedule/import controls. It does not infer modality from a procedure title.
+Read-only report access disables draft/final/amend controls; server enforcement
+remains authoritative. The browser mutation suites provide separate evidence for
+the real permission and clinical workflows.
+
+The distributable includes the new-code MIT license, retained Open Healthcare
+Network copyright, CARE UI license and Mulan license/notice through Vite's public
+asset support. This is separate from licensing the installed upstream packages.
+
+Fresh presentation captures after final source/static promotion use an actual
+Asia/Kolkata browser context: care-final-worklist.png, care-final-mobile.png,
+care-final-report.png and care-final-MPR.png under artifacts/integration. All
+four were visually inspected. The baseline report deep link shows a real
+preliminary CARE report beside the actual synthetic CT stack and three MPR
+planes. Basic keyboard search, a 390px viewport without document overflow,
+core order entry, patient history action/route and the encounter's actual See
+Details action passed. This is not a full accessibility or diagnostic validation.
+
+The first capture harness expected a link where the actual encounter table has a
+button; that assertion was corrected, and the retained failed attempt is labeled
+in artifacts/frontend. A later nullable-request browser check encountered an
+older fixture with no resolvable ActivityDefinition, before reaching the nullable
+identity branch. A valid existing edge fixture is queued for that short read-only
+positive control after the coordinated storage-provider restart. No passing
+nullable browser result is claimed here yet; type checking, 48 host unit tests
+and the separate patch application/tree check passed.

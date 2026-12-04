@@ -64,7 +64,6 @@
   "Facility imaging": "Facility imaging",
   "Final content is locked": "Final content is locked",
   "Final reports on this page": "Final reports on this page",
-  "Finalization records the CARE actor and time. This workspace does not claim a digital signature or critical finding acknowledgement.": "Finalization records the CARE actor and time. This workspace does not claim a digital signature or critical finding acknowledgement.",
   "Finalize report": "Finalize report",
   "Finalize this report? Final content will be locked; later changes require an amendment.": "Finalize this report? Final content will be locked; later changes require an amendment.",
   "Finalized": "Finalized",
@@ -170,7 +169,6 @@
   "Save assignment": "Save assignment",
   "Save draft": "Save draft",
   "Save schedule": "Save schedule",
-  "Saved in CARE DiagnosticReport. Clinical access and finalization are enforced by the server.": "Saved in CARE DiagnosticReport. Clinical access and finalization are enforced by the server.",
   "Saving…": "Saving…",
   "Schedule / station": "Schedule / station",
   "Schedule acquisition": "Schedule acquisition",
@@ -198,7 +196,6 @@
   "Study link recorded in CARE": "Study link recorded in CARE",
   "Study record": "Study record",
   "Study updated": "Study updated",
-  "Study-scoped viewer session": "Study-scoped viewer session",
   "Synthetic validation build · Clinical validation pending": "Synthetic validation build · Clinical validation pending",
   "Technician": "Technician",
   "Technician worklist": "Technician worklist",
@@ -256,5 +253,13 @@
   "stat": "stat",
   "unavailable": "unavailable",
   "urgent": "urgent",
-  "verified": "verified"
+  "verified": "verified",
+  "Review and save the clinical interpretation.": "Review and save the clinical interpretation.",
+  "Final reports are preserved. Changes create a new report version.": "Final reports are preserved. Changes create a new report version.",
+  "Study viewer": "Study viewer",
+  "Modality not configured": "Modality not configured",
+  "Configure an imaging protocol before scheduling or importing images.": "Configure an imaging protocol before scheduling or importing images.",
+  "Review": "Review",
+  "You can review this order. Workflow changes require additional permission.": "You can review this order. Workflow changes require additional permission.",
+  "You have read-only access to this report.": "You have read-only access to this report."
 }

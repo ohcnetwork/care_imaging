@@ -14,6 +14,10 @@ import {
 import { useImaging, useImagingQuery } from "../../context";
 import { imagingPath, request, segment } from "../../api/client";
 import type { Ingestion, Order, Page } from "../../api/types";
+import {
+  hasConfiguredProtocol,
+  hasOrderPermission,
+} from "../../api/permissions";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
@@ -181,7 +185,7 @@ export function Worklist({
               <option value="">{t("All modalities")}</option>
               {(Array.isArray(config?.capabilities.supported_modalities)
                 ? config.capabilities.supported_modalities
-                : ["CT"]
+                : []
               ).map((s) => (
                 <option key={s}>{s}</option>
               ))}
@@ -244,7 +248,15 @@ export function Worklist({
                           {order.procedure}
                         </strong>
                         <div className="ci-muted">
-                          {order.modality} · {order.facility.name}
+                          {order.modality || t("Modality not configured")} ·{" "}
+                          {order.facility.name}
+                          {!hasConfiguredProtocol(order) && (
+                            <div className="ci-fineprint">
+                              {t(
+                                "Configure an imaging protocol before scheduling or importing images.",
+                              )}
+                            </div>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -306,7 +318,15 @@ export function Worklist({
                               )
                             }
                           >
-                            {t("Manage")}
+                            {t(
+                              hasOrderPermission(
+                                order,
+                                config?.permissions,
+                                "can_manage_imaging_workflow",
+                              )
+                                ? "Manage"
+                                : "Review",
+                            )}
                           </Button>
                           <PathLink
                             to={`${base}/orders/${order.id}/report`}
@@ -397,7 +417,13 @@ function OrderActions({
   onClose: () => void;
   onUpdated: (order: Order) => void;
 }) {
-  const { t, key } = useImaging();
+  const { t, key, config } = useImaging();
+  const canManage = hasOrderPermission(
+    order,
+    config?.permissions,
+    "can_manage_imaging_workflow",
+  );
+  const canSchedule = canManage && hasConfiguredProtocol(order);
   const cache = useQueryClient();
   const [reason, setReason] = useState("");
   const [status, setStatus] = useState(order.allowed_transitions[0] ?? "");
@@ -428,6 +454,7 @@ function OrderActions({
       >(`/api/v1/facility/${segment(order.facility.id)}/users/?limit=100`, {
         signal,
       }),
+    enabled: canManage,
     meta: { persist: false },
   });
   const action = useMutation({
@@ -473,7 +500,21 @@ function OrderActions({
           {t("Close")}
         </Button>
       </div>
-      <div className="ci-form-grid">
+      {!canManage && (
+        <p className="ci-callout">
+          {t(
+            "You can review this order. Workflow changes require additional permission.",
+          )}
+        </p>
+      )}
+      {!hasConfiguredProtocol(order) && (
+        <p className="ci-callout">
+          {t(
+            "Configure an imaging protocol before scheduling or importing images.",
+          )}
+        </p>
+      )}
+      <fieldset className="ci-form-grid ci-fieldset" disabled={!canManage}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -483,28 +524,30 @@ function OrderActions({
             });
           }}
         >
-          <h4>{t("Schedule acquisition")}</h4>
-          <label>
-            {t("Scheduled time (local)")}
-            <Input
-              type="datetime-local"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <label>
-            {t("Station")}
-            <Input
-              required
-              maxLength={16}
-              value={station}
-              onChange={(e) => setStation(e.target.value)}
-            />
-          </label>
-          <Button size="sm" type="submit" disabled={action.isPending}>
-            {t("Save schedule")}
-          </Button>
+          <fieldset className="ci-fieldset" disabled={!canSchedule}>
+            <h4>{t("Schedule acquisition")}</h4>
+            <label>
+              {t("Scheduled time (local)")}
+              <Input
+                type="datetime-local"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </label>
+            <label>
+              {t("Station")}
+              <Input
+                required
+                maxLength={16}
+                value={station}
+                onChange={(e) => setStation(e.target.value)}
+              />
+            </label>
+            <Button size="sm" type="submit" disabled={action.isPending}>
+              {t("Save schedule")}
+            </Button>
+          </fieldset>
         </form>
         <form
           onSubmit={(e) => {
@@ -610,7 +653,7 @@ function OrderActions({
             {t("The assignee must have CARE access to this clinical order.")}
           </p>
         </form>
-      </div>
+      </fieldset>
       {action.error && <ErrorState error={action.error} />}
       {refresh.error && <ErrorState error={refresh.error} />}
       <p role="status" className="ci-success">
@@ -627,9 +670,18 @@ export function ImportPanel({
   facilityId: string;
   orders: Order[];
 }) {
-  const { t, key } = useImaging();
+  const { t, key, config } = useImaging();
   const cache = useQueryClient();
   const [orderId, setOrderId] = useState("");
+  const selectedOrder = orders.find((order) => order.id === orderId);
+  const canUpload = selectedOrder
+    ? hasConfiguredProtocol(selectedOrder) &&
+      hasOrderPermission(
+        selectedOrder,
+        config?.permissions,
+        "can_import_imaging",
+      )
+    : !orderId && !!config?.permissions?.can_import_imaging;
   const [files, setFiles] = useState<File[]>([]);
   const [reason, setReason] = useState("");
   const [receipts, setReceipts] = useState<Ingestion[]>([]);
@@ -670,6 +722,7 @@ export function ImportPanel({
   });
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!canUpload) return;
     setReceipts([]);
     setProgress(0);
     upload.mutate();
@@ -704,8 +757,22 @@ export function ImportPanel({
               {t("Unmatched import — reconciliation required")}
             </option>
             {orders.map((o) => (
-              <option key={o.id} value={o.id}>
+              <option
+                key={o.id}
+                value={o.id}
+                disabled={
+                  !hasConfiguredProtocol(o) ||
+                  !hasOrderPermission(
+                    o,
+                    config?.permissions,
+                    "can_import_imaging",
+                  )
+                }
+              >
                 {o.accession} · {o.patient.name} · {o.procedure}
+                {!hasConfiguredProtocol(o)
+                  ? ` · ${t("Modality not configured")}`
+                  : ""}
               </option>
             ))}
           </select>
@@ -720,7 +787,7 @@ export function ImportPanel({
             type="file"
             multiple
             accept=".dcm,application/dicom"
-            disabled={upload.isPending}
+            disabled={upload.isPending || !canUpload}
             onChange={(e) => {
               setFiles(Array.from(e.target.files ?? []));
               setReceipts([]);
@@ -751,7 +818,12 @@ export function ImportPanel({
         <Button
           data-testid="upload-submit"
           type="submit"
-          disabled={!files.length || upload.isPending || files.length > 256}
+          disabled={
+            !canUpload ||
+            !files.length ||
+            upload.isPending ||
+            files.length > 256
+          }
           className="ci-full"
         >
           {upload.isPending
