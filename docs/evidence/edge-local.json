@@ -104,6 +104,26 @@
       "representative_equipment_validated": false
     },
     "care_relay": {
+      "timestamp_utc": "2026-12-04T23:47:45.901157+00:00",
+      "scope": "Actual synthetic CARE device worklist/C-STORE/receipt path after protocol mapping and maintained-provider cutover; same timed-out original recovered through authorized operator retry",
+      "worklist_sync_verified": true,
+      "configured_activity_definition_protocol_verified": true,
+      "c_store_status": "0x0000",
+      "central_hash_receipt_verified": true,
+      "central_ingestion_state": "quarantined",
+      "clinical_matching_requires_reconciliation": true,
+      "identical_replay_returns_same_ingest": true,
+      "network_disconnect_retains_original_and_retries": true,
+      "clinical_cancellation_removed_local_worklist": true,
+      "same_failed_original_instance_and_key_reused": true,
+      "same_failed_central_ingestion_recovered": true,
+      "authorized_operator_retry_required_for_failed_central_ingestion": true,
+      "automatic_storage_outage_readmission_proven": false,
+      "source_provider": "seaweedfs4.56",
+      "source_images_automatically_deleted": false,
+      "phi_or_token_logged": false
+    },
+    "care_relay_before_host_security_batch": {
       "timestamp_utc": "2026-12-04T22:05:36.986042+00:00",
       "scope": "Actual synthetic CARE device credential/worklist/C-STORE/receipt path; no representative equipment or clinical validation claim",
       "worklist_sync_verified": true,
@@ -122,12 +142,14 @@
     "at-rest encryption not verified",
     "DICOM TLS/mTLS and representative equipment not validated",
     "incoming same-SOP/different-byte edge custody filter requires validation",
-    "full power-loss/disk-loss recovery and signed upgrades not validated"
+    "full power-loss/disk-loss recovery and signed upgrades not validated",
+    "failed central ingestion requires authorized operator retry; complete automatic readmission is unproven"
   ],
   "current_edge_dependency_version": "pydicom3.0.2; pynetdicom3.0.4",
-  "care_relay_observation_note": "Actual CARE relay was executed before the coordinated host dependency batch; source fixtures and receipt hashes are immutable. Current standalone protocol/state suites were rerun with pydicom3.0.2.",
+  "care_relay_observation_note": "Final actual CARE relay was rerun after the coordinated host security/protocol-map batch and maintained-provider cutover. A laboratory SeaweedFS volume-slot exhaustion caused a retained failed admission; recovery reused the same original, central ingestion and key through an explicit authorized operator retry. Historical initial relay evidence is preserved separately.",
   "fixture_immutability_tests_passed": 3,
   "wheel_built_and_installed": true,
   "wheel_license_and_notice_verified": true,
-  "edge_wheel_sha256": "1dcd30b322c68d3ecec35f5663b88344072f66b5efa655a066dab06762e7dfe6"
+  "edge_wheel_sha256": "1dcd30b322c68d3ecec35f5663b88344072f66b5efa655a066dab06762e7dfe6",
+  "final_relay_regression_timestamp_utc": "2026-12-04T23:47:45.901157+00:00"
 }
