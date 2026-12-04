@@ -49,3 +49,23 @@ regressions and independent release review remain gates.
 `series.json` records exact source commits and final tree for deterministic local
 patch application. Runtime `.env.local`, dependencies and built files are ignored
 and are not part of either core patch.
+
+## Nullable service-request encounters
+
+Apply `0003-nullable-service-request-encounter.patch` after the preceding two
+patches. A legitimate core request may have `encounter: null`; the pinned API
+does not expose a separate authoritative patient field. This generic fix makes
+the read type nullable, preserves such rows and renders unavailable identity
+clearly. It guards header, questionnaire, list, printing and patient-sensitive
+report/specimen actions instead of constructing patient URLs. The additive
+plural slot now receives optional `patientId`; the existing singular slot stays
+unchanged. No host backend field is assumed or added.
+
+Validation: TypeScript passed; all 48 host unit tests passed, including null and
+encounter-backed identity regressions; ESLint completed with zero errors
+(existing warnings retained); normal Husky hooks passed. Production build passed
+with `npm run build:react -- --outDir
+/workspace/care_imaging/artifacts/frontend/host-null-build`, keeping active assets
+untouched until the coordinated static promotion. Exact revisions and trees are
+recorded in `series.json`. Browser read-only verification remains a separate
+recorded check after the final runtime cutover.
