@@ -1,0 +1,59 @@
+# Maintained-provider local validation. No production durability/HA claim.
+name: care-imaging-seaweed
+services:
+  postgres:
+    image: postgres:17.10-alpine3.24@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    environment:
+      POSTGRES_USER: imaging_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    ports: ["127.0.0.1:5546:5432"]
+    volumes:
+      - ../../artifacts/seaweed/postgres-password:/run/secrets/postgres-password:ro
+      - ../../artifacts/seaweed/init-postgres.sql:/docker-entrypoint-initdb.d/10-imaging.sql:ro
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imaging_admin -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [archive]
+  seaweed:
+    image: ${CARE_IMAGING_SEAWEED_IMAGE:-chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d}
+    command: ["server", "-dir=/data", "-ip=seaweed", "-ip.bind=0.0.0.0", "-filer", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-s3.iam.readOnly=true", "-s3.port.iceberg=0", "-s3.port.lance=0", "-master.volumeSizeLimitMB=16", "-volume.max=8"]
+    ports: ["127.0.0.1:9103:8333"]
+    volumes:
+      - ../../artifacts/seaweed/s3.json:/etc/seaweedfs/s3.json:ro
+      - seaweed:/data
+    networks: [archive]
+  archive-a:
+    image: jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa
+    command: ["/etc/orthanc/storage.json"]
+    environment: {AWS_EC2_METADATA_DISABLED: "true"}
+    ports: ["127.0.0.1:8048:8042"]
+    volumes:
+      - ../../artifacts/seaweed/archive-a.json:/etc/orthanc/storage.json:ro
+      - archive-a:/var/lib/orthanc/db
+    depends_on:
+      postgres: {condition: service_healthy}
+      seaweed: {condition: service_started}
+    networks: [archive]
+  archive-b:
+    image: jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa
+    command: ["/etc/orthanc/storage.json"]
+    environment: {AWS_EC2_METADATA_DISABLED: "true"}
+    ports: ["127.0.0.1:8049:8042"]
+    volumes:
+      - ../../artifacts/seaweed/archive-b.json:/etc/orthanc/storage.json:ro
+      - archive-b:/var/lib/orthanc/db
+    depends_on:
+      postgres: {condition: service_healthy}
+      seaweed: {condition: service_started}
+    networks: [archive]
+networks:
+  archive: {driver: bridge}
+volumes:
+  postgres: {labels: {care-imaging.purpose: synthetic-seaweed-only}}
+  seaweed: {labels: {care-imaging.purpose: synthetic-seaweed-only}}
+  archive-a: {labels: {care-imaging.purpose: synthetic-seaweed-only}}
+  archive-b: {labels: {care-imaging.purpose: synthetic-seaweed-only}}

@@ -1,0 +1,84 @@
+{
+  "timestamp_utc": "2026-12-04T22:22:26.053936+00:00",
+  "provider": "SeaweedFS4.56",
+  "provider_source_commit": "604d3910123912cf3e0e4208b0bd38f117373fa7",
+  "provider_source_license": "Apache-2.0",
+  "provider_repository_archived": false,
+  "provider_maintenance_observed_utc": "2026-12-04",
+  "provider_image": "chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d",
+  "scope": "Local synthetic compatibility/isolation/restart only, no HA/encryption/clinical durability claim",
+  "archives": {
+    "a": {
+      "orthanc_version": "1.13.1",
+      "plugins": {
+        "AWS S3 Storage": {
+          "Description": "Stores the Orthanc storage area in AWS S3",
+          "ExtendsOrthancExplorer": false,
+          "ID": "AWS S3 Storage",
+          "Version": "2.5.4"
+        },
+        "dicom-web": {
+          "Description": "Implementation of DICOMweb (QIDO-RS, STOW-RS and WADO-RS) and WADO-URI.",
+          "ExtendsOrthancExplorer": true,
+          "ID": "dicom-web",
+          "RootUri": "../dicom-web/app/client/index.html",
+          "Version": "1.24"
+        },
+        "postgresql-index": {
+          "Description": "Stores the Orthanc index into a PostgreSQL database",
+          "ExtendsOrthancExplorer": false,
+          "ID": "postgresql-index",
+          "Version": "5.0"
+        }
+      },
+      "identical_uids_distinct_content": true,
+      "original_hashes_before_restart": 16,
+      "anonymous_archive_denied": true,
+      "cross_bucket_denied": true,
+      "original_hashes_after_backing_restart": 16
+    },
+    "b": {
+      "orthanc_version": "1.13.1",
+      "plugins": {
+        "AWS S3 Storage": {
+          "Description": "Stores the Orthanc storage area in AWS S3",
+          "ExtendsOrthancExplorer": false,
+          "ID": "AWS S3 Storage",
+          "Version": "2.5.4"
+        },
+        "dicom-web": {
+          "Description": "Implementation of DICOMweb (QIDO-RS, STOW-RS and WADO-RS) and WADO-URI.",
+          "ExtendsOrthancExplorer": true,
+          "ID": "dicom-web",
+          "RootUri": "../dicom-web/app/client/index.html",
+          "Version": "1.24"
+        },
+        "postgresql-index": {
+          "Description": "Stores the Orthanc index into a PostgreSQL database",
+          "ExtendsOrthancExplorer": false,
+          "ID": "postgresql-index",
+          "Version": "5.0"
+        }
+      },
+      "identical_uids_distinct_content": true,
+      "original_hashes_before_restart": 16,
+      "anonymous_archive_denied": true,
+      "cross_bucket_denied": true,
+      "original_hashes_after_backing_restart": 16
+    }
+  },
+  "production_ready": false,
+  "cloud_runtime_packaging": {
+    "source_manifest": "chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d",
+    "source_image_id": "sha256:582faf4c14c7fa4e8a04b3f69e587f55fb6994b245fac9be47d669f126d587ef",
+    "runtime_image_id": "sha256:4b117f61950b9eae4ae3d8ed323f256739ddbdc2280e39cc5bcf54c91b197286",
+    "runtime_image_tag": "care-imaging-seaweedfs-flat:4.56",
+    "operation": "Docker export/import of unused pristine upstream image; no source or filesystem modifications",
+    "weed_binary_sha256": "cef9f5ce0260da60d8f859909aa03a0313de7242e469f9596e9de67c32536f71",
+    "same_binary_sha256_verified": true,
+    "runtime_version": "version 30GB 4.56 604d39101 linux amd64\ngo: go1.27.4",
+    "reason": "Managed Cloud VFS layer amplification; normal hosts use original official digest"
+  },
+  "anonymous_bucket_denied": true,
+  "provider_runtime_version": "version 30GB 4.56 604d39101 linux amd64\ngo: go1.27.4"
+}
