@@ -4,6 +4,15 @@
 drill for the validated PostgreSQL-index / MinIO S3 profile, not a production
 backup service, continuous replication implementation, or production RPO/RTO SLO.
 
+After the maintained-provider cutover, `snapshot.py` refuses to run against the
+active Seaweed profile. Combining a current CARE database with the historical
+MinIO index/bucket would be inconsistent. The refusal was executed and recorded
+in `artifacts/restore-lab/provider-guard.log` before any process was stopped or
+snapshot staging was created. The original encrypted backup/lab restore remains
+available. The current provider now has its separately executed
+[SeaweedFS restore drill](seaweed-restore.md); a production capture still needs
+validation of its selected deployment and custody policy.
+
 ## What was actually proved
 
 Tenant A CARE web and Orthanc were stopped cleanly while no ingestion, fixture

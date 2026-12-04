@@ -3,25 +3,34 @@
 
 import json
 import os
-from pathlib import Path
 import signal
 import time
+from pathlib import Path
 
 from common import (
-    ROOT,
-    LAB,
     DOCKER,
     ENV,
+    LAB,
+    ROOT,
     SECRETS,
-    command,
-    private_json,
     archive_hashes,
     clinical_evidence,
+    command,
     mc,
+    private_json,
 )
 
 
 def snapshot():
+    active = ROOT / "artifacts/runtime/active-storage.json"
+    if (
+        active.exists()
+        and json.loads(active.read_text()).get("profile") != "enterprise"
+    ):
+        raise RuntimeError(
+            "This historical MinIO drill cannot snapshot the active maintained provider; "
+            "refuse to combine its old index/objects with the current clinical database"
+        )
     stage = LAB / "snapshot-plain"
     if stage.exists():
         raise RuntimeError(
