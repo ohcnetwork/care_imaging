@@ -1,0 +1,7 @@
+apiVersion: v2
+name: tenant-archive
+description: Template-only private Orthanc archive for one explicitly configured CARE tenant
+type: application
+version: 0.1.0
+appVersion: "1.13.1"
+kubeVersion: ">=1.26.0-0"

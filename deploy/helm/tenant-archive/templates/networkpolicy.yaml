@@ -1,0 +1,37 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "archive.name" . }}
+  namespace: {{ .Values.tenant.namespace }}
+  labels:
+    {{- include "archive.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "archive.labels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.trustedGateway.namespaceLabels | nindent 14 }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.trustedGateway.podLabels | nindent 14 }}
+      ports: [{port: 8042, protocol: TCP}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.dns.namespaceLabels | nindent 14 }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.dns.podLabels | nindent 14 }}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    {{- range $kind := list "postgres" "s3" }}
+    - to:
+        - ipBlock:
+            cidr: {{ (index $.Values.networkPolicy $kind).cidr | quote }}
+      ports:
+        - {port: {{ (index $.Values.networkPolicy $kind).port }}, protocol: TCP}
+    {{- end }}

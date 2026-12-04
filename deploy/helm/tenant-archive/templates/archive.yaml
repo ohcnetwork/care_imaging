@@ -1,0 +1,99 @@
+{{- include "archive.validate" . -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "archive.name" . }}
+  namespace: {{ .Values.tenant.namespace }}
+  labels:
+    {{- include "archive.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "archive.name" . }}
+  namespace: {{ .Values.tenant.namespace }}
+  labels:
+    {{- include "archive.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "archive.labels" . | nindent 4 }}
+  ports:
+    - {name: dicomweb, port: 8042, targetPort: dicomweb, protocol: TCP}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "archive.name" . }}-working
+  namespace: {{ .Values.tenant.namespace }}
+  labels:
+    {{- include "archive.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- if .Values.persistence.storageClass }}
+  storageClassName: {{ .Values.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "archive.name" . }}
+  namespace: {{ .Values.tenant.namespace }}
+  labels:
+    {{- include "archive.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "archive.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "archive.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "archive.name" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: orthanc
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args: [/etc/orthanc/orthanc.json]
+          env:
+            - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+          ports:
+            - {name: dicomweb, containerPort: 8042, protocol: TCP}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket: {port: dicomweb}
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            tcpSocket: {port: dicomweb}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: dicomweb}
+            periodSeconds: 20
+          volumeMounts:
+            - {name: configuration, mountPath: /etc/orthanc, readOnly: true}
+            - {name: working, mountPath: /var/lib/orthanc/db}
+      volumes:
+        - name: configuration
+          secret:
+            secretName: {{ .Values.configuration.existingSecret | quote }}
+            defaultMode: 0400
+            items:
+              - {key: {{ .Values.configuration.key | quote }}, path: orthanc.json}
+        - name: working
+          persistentVolumeClaim:
+            claimName: {{ include "archive.name" . }}-working

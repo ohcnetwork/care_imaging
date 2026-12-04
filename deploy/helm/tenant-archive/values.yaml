@@ -1,0 +1,27 @@
+# This packaging has not been installed in Kubernetes. Production is blocked.
+production: false
+tenant:
+  id: ""
+  namespace: ""
+configuration:
+  existingSecret: ""
+  key: orthanc.json
+image: jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa
+replicas: 1
+persistence:
+  size: 1Gi
+  storageClass: ""
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "1", memory: 1Gi}
+networkPolicy:
+  trustedGateway:
+    namespaceLabels: {}
+    podLabels: {}
+  dns:
+    namespaceLabels: {kubernetes.io/metadata.name: kube-system}
+    podLabels: {k8s-app: kube-dns}
+  # Exact reachable endpoint CIDRs must match the external services configured
+  # inside the existing Secret. Only explicit IPv4 CIDRs are supported here.
+  postgres: {cidr: "", port: 5432}
+  s3: {cidr: "", port: 443}
