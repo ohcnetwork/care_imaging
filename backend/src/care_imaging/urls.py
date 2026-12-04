@@ -1,0 +1,67 @@
+from django.db import transaction
+from django.urls import path
+
+from . import views
+from .viewer import DICOMwebView, ViewerConfigView
+from .edge_urls import edge_urlpatterns
+
+urlpatterns = [
+    path("config/", views.ConfigView.as_view()),
+    path("devices/", views.DevicesView.as_view()),
+    path("orders/", views.OrdersView.as_view()),
+    path("orders/<uuid:resource_id>/", views.OrderView.as_view()),
+    path("orders/<uuid:resource_id>/transition/", views.OrderTransitionView.as_view()),
+    path("orders/<uuid:resource_id>/schedule/", views.OrderScheduleView.as_view()),
+    path("orders/<uuid:resource_id>/assign/", views.OrderAssignView.as_view()),
+    path("orders/<uuid:resource_id>/qc/", views.OrderQCView.as_view()),
+    path("studies/", views.StudiesView.as_view()),
+    path("studies/<uuid:resource_id>/", views.StudyView.as_view()),
+    path("studies/<uuid:resource_id>/finalize/", views.StudyFinalizeView.as_view()),
+    path(
+        "studies/<uuid:resource_id>/archive/",
+        views.StudyVisibilityView.as_view(),
+        {"operation": "archive"},
+    ),
+    path(
+        "studies/<uuid:resource_id>/restore/",
+        views.StudyVisibilityView.as_view(),
+        {"operation": "restore"},
+    ),
+    path("studies/<uuid:resource_id>/holds/", views.StudyHoldsView.as_view()),
+    path(
+        "studies/<uuid:resource_id>/holds/<uuid:hold_id>/release/",
+        views.HoldReleaseView.as_view(),
+    ),
+    path(
+        "studies/<uuid:resource_id>/report-links/", views.ReportStudyLinkView.as_view()
+    ),
+    path(
+        "studies/<uuid:resource_id>/viewer-sessions/", views.ViewerSessionView.as_view()
+    ),
+    path(
+        "viewer-sessions/<uuid:resource_id>/revoke/", views.ViewerRevokeView.as_view()
+    ),
+    path("viewer/<uuid:session_id>/config.js", ViewerConfigView.as_view()),
+    path(
+        "viewer/<uuid:session_id>/dicomweb/<path:path>",
+        transaction.non_atomic_requests(DICOMwebView.as_view()),
+    ),
+    path(
+        "ingestions/", transaction.non_atomic_requests(views.IngestionsView.as_view())
+    ),
+    path("ingestions/<uuid:resource_id>/", views.IngestionView.as_view()),
+    path(
+        "ingestions/<uuid:resource_id>/retry/",
+        transaction.non_atomic_requests(views.IngestionRetryView.as_view()),
+    ),
+    path("reconciliation/", views.ReconciliationView.as_view()),
+    path(
+        "reconciliation/<uuid:resource_id>/resolve/",
+        views.ReconciliationResolveView.as_view(),
+    ),
+    path("admin/archive-health/", views.ArchiveHealthView.as_view()),
+    path("admin/audit/", views.ImagingAuditView.as_view()),
+]
+
+
+urlpatterns += edge_urlpatterns

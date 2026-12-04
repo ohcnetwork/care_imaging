@@ -1,0 +1,12 @@
+CARE Imaging
+Copyright (c) 2026 CARE Imaging contributors
+
+New CARE Imaging code is distributed under the MIT License in LICENSE.
+Runtime dependencies retain their own copyright and license notices:
+- pydicom: MIT License; https://github.com/pydicom/pydicom
+- Requests: Apache License 2.0; https://github.com/psf/requests
+
+CARE, Orthanc and its plugins, OHIF, Cornerstone3D, PostgreSQL and object-store
+artifacts are independently distributed upstream works. They are not relicensed
+by this package. Their pinned versions and licensing obligations are recorded
+in the repository's upstream inventory and license documentation.

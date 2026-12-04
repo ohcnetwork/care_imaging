@@ -1,0 +1,2138 @@
+openapi: 3.0.3
+info:
+  title: Care API
+  version: 1.0.0
+  description: 'Documentation of API endpoints of Care '
+paths:
+  /api/care_imaging/admin/archive-health/:
+    get:
+      operationId: admin_archive_health_retrieve
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchiveHealth'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchiveHealth'
+          description: ''
+  /api/care_imaging/admin/audit/:
+    get:
+      operationId: admin_audit_retrieve
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: offset
+        schema:
+          type: integer
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingAuditPage'
+          description: ''
+  /api/care_imaging/config/:
+    get:
+      operationId: config_retrieve
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigResult'
+          description: ''
+  /api/care_imaging/devices/:
+    get:
+      operationId: devices_retrieve
+      parameters:
+      - in: query
+        name: facility
+        schema:
+          type: string
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: modality
+        schema:
+          type: string
+      - in: query
+        name: offset
+        schema:
+          type: integer
+      - in: query
+        name: patient
+        schema:
+          type: string
+      - in: query
+        name: priority
+        schema:
+          type: string
+      - in: query
+        name: search_text
+        schema:
+          type: string
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingDevicePage'
+          description: ''
+  /api/care_imaging/devices/{resource_id}/edge-credentials/:
+    post:
+      operationId: devices_edge_credentials_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - edge-credentials
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CredentialRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CredentialRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialIssued'
+          description: ''
+  /api/care_imaging/edge-credentials/{resource_id}/revoke/:
+    post:
+      operationId: edge_credentials_revoke_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - revoke
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialRevoked'
+          description: ''
+  /api/care_imaging/edge/ingestions/:
+    post:
+      operationId: edge_ingestions_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: 64 lowercase hexadecimal characters; scoped to this credential
+          and tenant.
+        required: true
+      tags:
+      - ingestions
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EdgeUpload'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EdgeUpload'
+        required: true
+      security:
+      - imagingDevice: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeIngestionResult'
+          description: ''
+  /api/care_imaging/edge/mpps/:
+    post:
+      operationId: edge_mpps_create
+      tags:
+      - mpps
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MppsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MppsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MppsRequest'
+        required: true
+      security:
+      - imagingDevice: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MppsAccepted'
+          description: ''
+  /api/care_imaging/edge/receipts/{resource_id}/:
+    get:
+      operationId: edge_receipts_retrieve
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - receipts
+      security:
+      - imagingDevice: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeIngestionResult'
+          description: ''
+  /api/care_imaging/edge/status/:
+    post:
+      operationId: edge_status_create
+      tags:
+      - status
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EdgeStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EdgeStatusRequest'
+        required: true
+      security:
+      - imagingDevice: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+          description: ''
+  /api/care_imaging/edge/worklist/:
+    get:
+      operationId: edge_worklist_retrieve
+      tags:
+      - worklist
+      security:
+      - imagingDevice: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorklistSnapshot'
+          description: ''
+  /api/care_imaging/ingestions/:
+    post:
+      operationId: ingestions_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IngestionInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionResult'
+          description: ''
+  /api/care_imaging/ingestions/{resource_id}/:
+    get:
+      operationId: ingestions_retrieve
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionResult'
+          description: ''
+  /api/care_imaging/ingestions/{resource_id}/retry/:
+    post:
+      operationId: ingestions_retry_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionResult'
+          description: ''
+  /api/care_imaging/orders/:
+    get:
+      operationId: orders_retrieve
+      parameters:
+      - in: query
+        name: facility
+        schema:
+          type: string
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: modality
+        schema:
+          type: string
+      - in: query
+        name: offset
+        schema:
+          type: integer
+      - in: query
+        name: patient
+        schema:
+          type: string
+      - in: query
+        name: priority
+        schema:
+          type: string
+      - in: query
+        name: search_text
+        schema:
+          type: string
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingOrderPage'
+          description: ''
+    post:
+      operationId: orders_create
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CreateOrderInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateOrderInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/care_imaging/orders/{resource_id}/:
+    get:
+      operationId: orders_retrieve_2
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/care_imaging/orders/{resource_id}/assign/:
+    post:
+      operationId: orders_assign_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/care_imaging/orders/{resource_id}/qc/:
+    post:
+      operationId: orders_qc_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QCInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QCInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QCInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/care_imaging/orders/{resource_id}/schedule/:
+    post:
+      operationId: orders_schedule_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/care_imaging/orders/{resource_id}/transition/:
+    post:
+      operationId: orders_transition_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransitionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransitionInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/care_imaging/reconciliation/:
+    get:
+      operationId: reconciliation_retrieve
+      parameters:
+      - in: query
+        name: facility
+        schema:
+          type: string
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: modality
+        schema:
+          type: string
+      - in: query
+        name: offset
+        schema:
+          type: integer
+      - in: query
+        name: patient
+        schema:
+          type: string
+      - in: query
+        name: priority
+        schema:
+          type: string
+      - in: query
+        name: search_text
+        schema:
+          type: string
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingReconciliationPage'
+          description: ''
+  /api/care_imaging/reconciliation/{resource_id}/resolve/:
+    post:
+      operationId: reconciliation_resolve_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResolveInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResolveInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationCase'
+          description: ''
+  /api/care_imaging/studies/:
+    get:
+      operationId: studies_retrieve
+      parameters:
+      - in: query
+        name: facility
+        schema:
+          type: string
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: modality
+        schema:
+          type: string
+      - in: query
+        name: offset
+        schema:
+          type: integer
+      - in: query
+        name: patient
+        schema:
+          type: string
+      - in: query
+        name: priority
+        schema:
+          type: string
+      - in: query
+        name: search_text
+        schema:
+          type: string
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingStudyPage'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/:
+    get:
+      operationId: studies_retrieve_2
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySummary'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/archive/:
+    post:
+      operationId: studies_archive_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySummary'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/finalize/:
+    post:
+      operationId: studies_finalize_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySummary'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/holds/:
+    get:
+      operationId: studies_holds_retrieve
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingHoldPage'
+          description: ''
+    post:
+      operationId: studies_holds_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/holds/{hold_id}/release/:
+    post:
+      operationId: studies_holds_release_create
+      parameters:
+      - in: path
+        name: hold_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/report-links/:
+    get:
+      operationId: studies_report_links_retrieve
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingReportStudyLinkPage'
+          description: ''
+    post:
+      operationId: studies_report_links_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportLinkInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReportLinkInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReportLinkInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportLinkResult'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/restore/:
+    post:
+      operationId: studies_restore_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudySummary'
+          description: ''
+  /api/care_imaging/studies/{resource_id}/viewer-sessions/:
+    post:
+      operationId: studies_viewer_sessions_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewerSessionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ViewerSessionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ViewerSessionInput'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewerSessionResult'
+          description: ''
+  /api/care_imaging/viewer-sessions/{resource_id}/revoke/:
+    post:
+      operationId: viewer_sessions_revoke_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/care_imaging/viewer/{session_id}/dicomweb/{path}:
+    get:
+      operationId: viewer_dicomweb_retrieve
+      description: Requires a server-issued HttpOnly study-session cookie. Every request
+        validates user, tenant, archive, study and instance membership.
+      parameters:
+      - in: path
+        name: path
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - CARE Imaging Viewer
+      responses:
+        '200':
+          content:
+            application/dicom+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            multipart/related:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '206':
+          content:
+            multipart/related:
+              schema:
+                type: string
+                format: binary
+          description: ''
+      x-session-cookie-required: true
+components:
+  schemas:
+    Accepted:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+      required:
+      - accepted
+    AccessionIssuer:
+      type: object
+      properties:
+        LocalNamespaceEntityID:
+          type: string
+          maxLength: 64
+      required:
+      - LocalNamespaceEntityID
+    ArchiveHealth:
+      type: object
+      properties:
+        status:
+          type: string
+        archive_id:
+          type: string
+        version:
+          type: string
+        pending_reconciliation:
+          type: integer
+        retained_uploads:
+          type: integer
+        purge_supported:
+          type: boolean
+      required:
+      - archive_id
+      - status
+    ArchiveSummary:
+      type: object
+      properties:
+        id:
+          type: string
+      required:
+      - id
+    AssignInput:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          maxLength: 1000
+        revision:
+          type: integer
+          minimum: 1
+      required:
+      - reason
+      - revision
+      - user_id
+    Assignee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    AuditSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        resource_id:
+          type: string
+          format: uuid
+          nullable: true
+        outcome:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+          nullable: true
+        correlation_id:
+          type: string
+          format: uuid
+      required:
+      - action
+      - correlation_id
+      - id
+      - outcome
+      - resource_id
+      - timestamp
+    Capabilities:
+      type: object
+      properties:
+        manual_import:
+          type: boolean
+        viewer:
+          type: boolean
+        scheduling:
+          type: boolean
+        reporting:
+          type: boolean
+        retention:
+          type: boolean
+        device_networking:
+          type: boolean
+        supported_modalities:
+          type: array
+          items:
+            type: string
+        supported_transfer_syntaxes:
+          type: array
+          items:
+            type: string
+        clinical_validation:
+          type: boolean
+      required:
+      - clinical_validation
+      - device_networking
+      - manual_import
+      - reporting
+      - retention
+      - scheduling
+      - supported_modalities
+      - supported_transfer_syntaxes
+      - viewer
+    ConfigResult:
+      type: object
+      properties:
+        tenant:
+          $ref: '#/components/schemas/TenantSummary'
+        archive:
+          $ref: '#/components/schemas/ArchiveSummary'
+        facilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilitySummary'
+        capabilities:
+          $ref: '#/components/schemas/Capabilities'
+        permissions:
+          type: object
+          additionalProperties:
+            type: boolean
+      required:
+      - archive
+      - capabilities
+      - facilities
+      - permissions
+      - tenant
+    CreateOrderInput:
+      type: object
+      properties:
+        service_request_id:
+          type: string
+          format: uuid
+      required:
+      - service_request_id
+    CredentialIssued:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        token:
+          type: string
+          description: Returned only at issuance. Store privately; never log or place
+            in URLs.
+        expires_at:
+          type: string
+          format: date-time
+        station_aet:
+          type: string
+      required:
+      - expires_at
+      - id
+      - station_aet
+      - token
+    CredentialRequest:
+      type: object
+      properties:
+        station_aet:
+          type: string
+          maxLength: 16
+        timezone:
+          type: string
+          default: UTC
+          maxLength: 64
+        allowed_cidrs:
+          type: array
+          items:
+            type: string
+          maxItems: 16
+          minItems: 1
+        expires_in_hours:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 24
+      required:
+      - allowed_cidrs
+      - station_aet
+    CredentialRevoked:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        revoked:
+          type: boolean
+      required:
+      - id
+      - revoked
+    CustodyReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        archive_id:
+          type: string
+        sha256:
+          type: string
+          maxLength: 64
+          minLength: 64
+        byte_count:
+          type: integer
+          minimum: 1
+        verified_at:
+          type: string
+          format: date-time
+      required:
+      - archive_id
+      - byte_count
+      - id
+      - sha256
+      - verified_at
+    DeviceSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        modality:
+          type: string
+        status:
+          type: string
+        availability_status:
+          type: string
+        facility:
+          $ref: '#/components/schemas/FacilitySummary'
+        location:
+          type: string
+          nullable: true
+        networking_validated:
+          type: boolean
+      required:
+      - availability_status
+      - facility
+      - id
+      - location
+      - modality
+      - name
+      - networking_validated
+      - status
+    EdgeIngestionResult:
+      type: object
+      properties:
+        ingestion_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        study_id:
+          type: string
+          format: uuid
+          nullable: true
+        receipt:
+          allOf:
+          - $ref: '#/components/schemas/CustodyReceipt'
+          nullable: true
+      required:
+      - ingestion_id
+      - receipt
+      - state
+      - study_id
+    EdgeStatusRequest:
+      type: object
+      properties:
+        queue_count:
+          type: integer
+          maximum: 100000
+          minimum: 0
+        queue_bytes:
+          type: integer
+          maximum: 1125899906842624
+          minimum: 0
+          format: int64
+        disk_free_bytes:
+          type: integer
+          maximum: 1125899906842624
+          minimum: 0
+          format: int64
+        oldest_queue_age_seconds:
+          type: integer
+          maximum: 31536000
+          minimum: 0
+        transfer_failures:
+          type: integer
+          maximum: 1000000000
+          minimum: 0
+        software_version:
+          type: string
+          maxLength: 64
+      required:
+      - disk_free_bytes
+      - oldest_queue_age_seconds
+      - queue_bytes
+      - queue_count
+      - software_version
+      - transfer_failures
+    EdgeUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+        step_id:
+          type: string
+          format: uuid
+      required:
+      - file
+    FacilitySummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    Hold:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - active
+      - id
+    ImagingAuditPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditSummary'
+      required:
+      - count
+      - results
+    ImagingDevicePage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceSummary'
+      required:
+      - count
+      - results
+    ImagingHoldPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hold'
+      required:
+      - count
+      - results
+    ImagingOrderPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderDetail'
+      required:
+      - count
+      - results
+    ImagingReconciliationPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationCase'
+      required:
+      - count
+      - results
+    ImagingReportStudyLinkPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportLinkResult'
+      required:
+      - count
+      - results
+    ImagingStudyPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudySummary'
+      required:
+      - count
+      - results
+    IngestionInput:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+        order_id:
+          type: string
+          format: uuid
+        facility_id:
+          type: string
+          format: uuid
+      required:
+      - file
+    IngestionResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        study_id:
+          type: string
+          format: uuid
+          nullable: true
+        case_id:
+          type: string
+          format: uuid
+          nullable: true
+        detail:
+          type: string
+        byte_count:
+          type: integer
+      required:
+      - detail
+      - id
+      - state
+      - study_id
+    MppsAccepted:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+        duplicate:
+          type: boolean
+      required:
+      - accepted
+      - duplicate
+    MppsRequest:
+      type: object
+      properties:
+        step_id:
+          type: string
+          format: uuid
+        mpps_uid:
+          type: string
+          maxLength: 64
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+      required:
+      - mpps_uid
+      - status
+      - step_id
+    OrderDetail:
+      type: object
+      properties:
+        protocol_configured:
+          type: boolean
+        permissions:
+          type: object
+          additionalProperties:
+            type: boolean
+        id:
+          type: string
+          format: uuid
+        service_request_id:
+          type: string
+          format: uuid
+        patient:
+          $ref: '#/components/schemas/PatientSummary'
+        facility:
+          $ref: '#/components/schemas/FacilitySummary'
+        encounter_id:
+          type: string
+          format: uuid
+          nullable: true
+        accession:
+          type: string
+          maxLength: 16
+        procedure:
+          type: string
+        modality:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          nullable: true
+        station:
+          type: string
+        assigned_to:
+          allOf:
+          - $ref: '#/components/schemas/Assignee'
+          nullable: true
+        studies:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudySummary'
+        report:
+          allOf:
+          - $ref: '#/components/schemas/ReportSummary'
+          nullable: true
+        allowed_transitions:
+          type: array
+          items:
+            type: string
+        revision:
+          type: integer
+          minimum: 1
+        notes:
+          type: string
+        qc_approved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - accession
+      - allowed_transitions
+      - assigned_to
+      - created_at
+      - encounter_id
+      - facility
+      - id
+      - modality
+      - notes
+      - patient
+      - permissions
+      - priority
+      - procedure
+      - protocol_configured
+      - qc_approved_at
+      - report
+      - revision
+      - scheduled_at
+      - scheduled_end
+      - service_request_id
+      - station
+      - status
+      - studies
+      - updated_at
+    PatientSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        gender:
+          type: string
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - date_of_birth
+      - gender
+      - id
+      - name
+    QCInput:
+      type: object
+      properties:
+        approved:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 1000
+        revision:
+          type: integer
+          minimum: 1
+      required:
+      - approved
+      - reason
+      - revision
+    ReasonInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - reason
+    ReconciliationCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        kind:
+          type: string
+        reason:
+          type: string
+        identifiers: {}
+        facility:
+          $ref: '#/components/schemas/FacilitySummary'
+        study:
+          allOf:
+          - $ref: '#/components/schemas/StudySummary'
+          nullable: true
+        ingestion_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolution_reason:
+          type: string
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - facility
+      - id
+      - identifiers
+      - ingestion_id
+      - kind
+      - reason
+      - resolution_reason
+      - resolved_at
+      - state
+      - study
+    ReportLinkInput:
+      type: object
+      properties:
+        report_id:
+          type: string
+          format: uuid
+      required:
+      - report_id
+    ReportLinkResult:
+      type: object
+      properties:
+        source_snapshot:
+          nullable: true
+        report_status:
+          type: string
+        report_revision:
+          type: integer
+        id:
+          type: string
+          format: uuid
+        report_id:
+          type: string
+          format: uuid
+        study_id:
+          type: string
+          format: uuid
+      required:
+      - id
+      - report_id
+      - study_id
+    ReportSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        conclusion:
+          type: string
+          nullable: true
+        revision:
+          type: integer
+        category:
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        supersedes:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - category
+      - conclusion
+      - id
+      - note
+      - revision
+      - status
+      - supersedes
+    RequestedProcedurePriorityEnum:
+      enum:
+      - HIGH
+      - MEDIUM
+      type: string
+      description: |-
+        * `HIGH` - HIGH
+        * `MEDIUM` - MEDIUM
+    ResolveInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+        order_id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+          format: uuid
+      required:
+      - reason
+    ScheduleInput:
+      type: object
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        station:
+          type: string
+          maxLength: 64
+        revision:
+          type: integer
+          minimum: 1
+      required:
+      - revision
+      - scheduled_at
+      - station
+    ScheduledStep:
+      type: object
+      properties:
+        ScheduledStationAETitle:
+          type: string
+          maxLength: 16
+        Modality:
+          type: string
+          maxLength: 16
+        ScheduledProcedureStepID:
+          type: string
+          maxLength: 16
+        ScheduledProcedureStepStartDate:
+          type: string
+          maxLength: 8
+        ScheduledProcedureStepStartTime:
+          type: string
+          maxLength: 6
+        ScheduledProcedureStepDescription:
+          type: string
+          maxLength: 64
+      required:
+      - Modality
+      - ScheduledProcedureStepDescription
+      - ScheduledProcedureStepID
+      - ScheduledProcedureStepStartDate
+      - ScheduledProcedureStepStartTime
+      - ScheduledStationAETitle
+    StatusEnum:
+      enum:
+      - IN PROGRESS
+      - COMPLETED
+      - DISCONTINUED
+      type: string
+      description: |-
+        * `IN PROGRESS` - IN PROGRESS
+        * `COMPLETED` - COMPLETED
+        * `DISCONTINUED` - DISCONTINUED
+    StudySummary:
+      type: object
+      properties:
+        orderless:
+          type: boolean
+        reporting_supported:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        study_uid:
+          type: string
+          maxLength: 64
+        availability:
+          type: string
+        modality:
+          type: string
+        description:
+          type: string
+        series_count:
+          type: integer
+        instance_count:
+          type: integer
+        acquisition_date:
+          type: string
+        patient:
+          allOf:
+          - $ref: '#/components/schemas/PatientSummary'
+          nullable: true
+        facility:
+          $ref: '#/components/schemas/FacilitySummary'
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        held:
+          type: boolean
+        order_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - acquisition_date
+      - availability
+      - created_at
+      - description
+      - facility
+      - held
+      - id
+      - instance_count
+      - modality
+      - order_ids
+      - orderless
+      - patient
+      - reporting_supported
+      - series_count
+      - study_uid
+      - updated_at
+    TenantSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+    TransitionInput:
+      type: object
+      properties:
+        status:
+          type: string
+        reason:
+          type: string
+          maxLength: 1000
+        revision:
+          type: integer
+          minimum: 1
+      required:
+      - reason
+      - revision
+      - status
+    ViewerSessionInput:
+      type: object
+      properties:
+        purpose:
+          type: string
+          maxLength: 128
+    ViewerSessionResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        launch_path:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        dicomweb_root:
+          type: string
+      required:
+      - dicomweb_root
+      - expires_at
+      - id
+      - launch_path
+    WorklistRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        priority:
+          type: string
+        revision:
+          type: integer
+        tags:
+          $ref: '#/components/schemas/WorklistTags'
+      required:
+      - id
+      - order_id
+      - priority
+      - revision
+      - tags
+    WorklistSnapshot:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+        facility_id:
+          type: string
+          format: uuid
+        station_aet:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorklistRow'
+      required:
+      - expires_at
+      - facility_id
+      - issued_at
+      - results
+      - station_aet
+      - tenant_id
+      - timezone
+    WorklistTags:
+      type: object
+      properties:
+        SpecificCharacterSet:
+          type: string
+        PatientID:
+          type: string
+        IssuerOfPatientID:
+          type: string
+        PatientName:
+          type: string
+          maxLength: 64
+        AccessionNumber:
+          type: string
+          maxLength: 16
+        IssuerOfAccessionNumberSequence:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessionIssuer'
+        RequestedProcedureID:
+          type: string
+          maxLength: 16
+        RequestedProcedureDescription:
+          type: string
+          maxLength: 64
+        RequestedProcedurePriority:
+          $ref: '#/components/schemas/RequestedProcedurePriorityEnum'
+        TimezoneOffsetFromUTC:
+          type: string
+          maxLength: 5
+        StudyInstanceUID:
+          type: string
+          maxLength: 64
+        ScheduledProcedureStepSequence:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledStep'
+      required:
+      - AccessionNumber
+      - IssuerOfAccessionNumberSequence
+      - IssuerOfPatientID
+      - PatientID
+      - PatientName
+      - RequestedProcedureDescription
+      - RequestedProcedureID
+      - RequestedProcedurePriority
+      - ScheduledProcedureStepSequence
+      - SpecificCharacterSet
+      - StudyInstanceUID
+      - TimezoneOffsetFromUTC
+  securitySchemes:
+    imagingDevice:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: ImagingDevice <credential UUID>.<one-time secret>; deployment/facility/station/expiry
+        bound. Raw peer CIDR is the immediate TCP peer, not a forwarded client header.
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
