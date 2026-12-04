@@ -23,6 +23,7 @@ if ! command -v pg_config >/dev/null; then
 fi
 cd "$CARE_HOST_DIR"
 VIRTUAL_ENV="$CARE_HOST_DIR/.venv" PIPENV_IGNORE_VIRTUALENVS=0 .venv/bin/pipenv sync --categories 'packages dev-packages'
+"$CARE_HOST_DIR/.venv/bin/python" "$task_root/scripts/host_native_smoke.py"
 env -u DOCKER_HOST -u DOCKER_CONTEXT -u DOCKER_TLS -u DOCKER_TLS_VERIFY -u DOCKER_CERT_PATH \
   docker --host=unix:///var/run/docker.sock compose -f "$task_root/deploy/compose/care-host.yaml" up -d --wait
 env -u DOCKER_HOST -u DOCKER_CONTEXT -u DOCKER_TLS -u DOCKER_TLS_VERIFY -u DOCKER_CERT_PATH \
