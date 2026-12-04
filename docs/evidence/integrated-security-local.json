@@ -1,0 +1,248 @@
+{
+  "format_version": 1,
+  "recorded_at_utc": "2026-12-04T23:43:18.469696+00:00",
+  "scope": "Executed local clean-room CARE Imaging checks using generated data only; internal engineering review, not external assessment, clinical validation or production approval",
+  "supersedes": "Earlier local browser and ingress results preceded the final protocol/export/package/static freeze; they are retained under ignored artifacts/security-pre-export-20261204",
+  "all_listed_checks_passed": true,
+  "runtime_versions": {
+    "Python": "3.13.18",
+    "Django": "6.0.8",
+    "djangorestframework": "3.18.2",
+    "pydicom": "3.0.2",
+    "python-magic": "0.4.27",
+    "requests": "2.33.0"
+  },
+  "compatibility": {
+    "care_upstream_base": "cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0",
+    "care_tested_local_commit": "da120d0dacf81c354d09d23acf4ae939ab8c97fb",
+    "care_frontend_upstream_base": "ce84840af1d125808d0f202285c530648d00da0b",
+    "care_frontend_tested_local_commit": "06d2bb42c593fe2a3c541730d799ad962e6ad762",
+    "backend_package_commit": "bd041c4",
+    "security_test_commits": [
+      "d2136a9",
+      "f60e47f",
+      "124e126"
+    ]
+  },
+  "checks": {
+    "care_postgresql_and_archive_regressions": {
+      "tests_run": 46,
+      "elapsed_seconds": 21.381,
+      "passed": true,
+      "log": {
+        "path": "artifacts/security-api-tests.log",
+        "sha256": "8b6209063b3eabd8024e36d2a2e22deeb85fe68c05d0b6af518e657a24d29775"
+      },
+      "command": "set -a; source scripts/host_env.sh; source artifacts/enterprise/care-a.env; set +a; export ADDITIONAL_PLUGS='[{\"name\":\"care_imaging\",\"package_name\":\"care-imaging\",\"version\":\"==0.1.0\"}]'; export DJANGO_SETTINGS_MODULE=care_imaging.test_settings CARE_IMAGING_TEST_DB=test_care_imaging_security CARE_IMAGING_TEST_ARCHIVE_PROFILE=seaweed; cd /workspace/integration/care; .venv-security/bin/python manage.py test /workspace/care_imaging/tests/security --keepdb --noinput --verbosity 2"
+    },
+    "m0_archive_adapter_contract": {
+      "tests_run": 6,
+      "elapsed_seconds": 0.138,
+      "passed": true,
+      "log": {
+        "path": "artifacts/security-archive-adapter.log",
+        "sha256": "e6e9a8562d85229e0fd7613ad409ee9abca67bd5ec4b8dc40f9169ce3282f99b"
+      },
+      "scope": "Real synthetic M0 filesystem Orthanc adapter; separate from maintained-provider and CARE deployment tests",
+      "command": "PYTHONPATH=backend/src /workspace/integration/care/.venv-security/bin/python tests/security/archive_adapter_live.py"
+    },
+    "native_ingress_a": {
+      "tests_run": 10,
+      "elapsed_seconds": 4.832,
+      "passed": true,
+      "log": {
+        "path": "artifacts/security-preview.log",
+        "sha256": "f0f1342f3191912f11ff746c37cfcec0870cb27ea9334bcb6e3e38098eb2d2d6"
+      },
+      "result": {
+        "path": "artifacts/security-preview.json",
+        "sha256": "23cf632af505bf514298fa96fedb70418062e3f7a94121d8aac8df98fcae2f44"
+      },
+      "command": ".venv/bin/python tests/security/preview_boundary.py"
+    },
+    "native_ingress_b": {
+      "tests_run": 10,
+      "elapsed_seconds": 4.789,
+      "passed": true,
+      "log": {
+        "path": "artifacts/security-preview-b.log",
+        "sha256": "e2961692c98175cce970aa8f94fcb9fab40b4e9e537f5015715e907dd0839e37"
+      },
+      "result": {
+        "path": "artifacts/security-preview-b.json",
+        "sha256": "49dd1fa1d5311f55dcf9b143679ef43763c54deabe3ef2f0a9dbb4871636d401"
+      },
+      "command": ".venv/bin/python tests/security/preview_boundary.py --base-url http://127.0.0.1:3002 --seed artifacts/integration/seed-b.json --output artifacts/security-preview-b.json"
+    },
+    "two_care_deployments": {
+      "tests_run": 6,
+      "elapsed_seconds": 3.819,
+      "passed": true,
+      "log": {
+        "path": "artifacts/security-care-tenants.log",
+        "sha256": "3623771cc64396a979c632cc5d3e908798ab4400f9fa9284eff2f335cb111466"
+      },
+      "command": ".venv/bin/python tests/security/care_tenant_isolation.py",
+      "result": {
+        "path": "artifacts/security-care-tenants.json",
+        "sha256": "6177b5bf677bb4bff217bfbc8c05147131ea87df195d3da7e13fe714aadb518d"
+      },
+      "colliding_identifier_types": [
+        "user_external_id",
+        "patient_external_id",
+        "accession",
+        "StudyInstanceUID",
+        "SeriesInstanceUID",
+        "SOPInstanceUID"
+      ],
+      "concurrent_request_journeys": 10,
+      "own_frame_sha256_verified": true,
+      "viewer_original_export_denied": true
+    },
+    "maintained_provider_archive_isolation": {
+      "tests_run": 5,
+      "elapsed_seconds": 0.74,
+      "passed": true,
+      "log": {
+        "path": "artifacts/seaweed/security-isolation.log",
+        "sha256": "e55b84acf9e795d9f70e2d176dc4fbf861c19bfa8b63441004158e71e1cebd5d"
+      },
+      "command": ".venv/bin/python tests/security/archive_isolation.py --profile-dir artifacts/seaweed",
+      "result": {
+        "path": "artifacts/seaweed/security-isolation.json",
+        "sha256": "67c782ff04fae0cdc7955b8bd3a00d33ca849f4d2eaa4726b553c4c7e4bcba7d"
+      }
+    },
+    "staff_live_policy": {
+      "command": ".venv/bin/python tests/security/live_staff_policy.py",
+      "passed": true,
+      "checks": {
+        "staff_default_workflow_permission": true,
+        "staff_recorded_arrival": true,
+        "core_order_update_denied": true,
+        "core_report_creation_denied": true,
+        "eligible_final_report_verification_denied": true
+      },
+      "result": {
+        "path": "artifacts/security-staff-live.json",
+        "sha256": "f02c206500c3a75985f2e8bd75a102902a7e583e18a8225af2db3549b4e30319"
+      },
+      "log": {
+        "path": "artifacts/security-staff-live.log",
+        "sha256": "f02c206500c3a75985f2e8bd75a102902a7e583e18a8225af2db3549b4e30319"
+      }
+    },
+    "ordered_care_browser": {
+      "command": ".venv/bin/python tests/e2e/integrated_workflow.py --seed artifacts/integration/seed-a.json --inject-link-failure --output artifacts/integrated-e2e-final",
+      "passed": true,
+      "browser": "156.0.8078.79",
+      "elapsed_seconds": 42.73,
+      "uploaded_instances": 16,
+      "manual_reconciliation_cases": 1,
+      "successful_gateway_frame_requests": 1,
+      "core_final_report_preserved": true,
+      "amendment_revision": 2,
+      "external_request_hosts_attempted": [],
+      "uncaught_browser_errors": [],
+      "injected_provenance_link_network_failures": 1,
+      "result": {
+        "path": "artifacts/integrated-e2e-final/result.json",
+        "sha256": "c821005196d8235e4a3ad1e048ae1c9dcdcdaaf5ea5919d1c76246c60a8e4947"
+      },
+      "log": {
+        "path": "artifacts/integrated-e2e-final.log",
+        "sha256": "5a81d305598d04a4956e3189c5a350b3112dcd775ac916696d5a3db6f7776e88"
+      },
+      "screenshot_sha256": {
+        "care-ohif-render.png": "8454030b29da42b9af8ce7b186d3144d271b232ed0c0df423e883c3fa27da950",
+        "care-order-extension.png": "ad2fda45e0ddd4fa8a5cf3ac327bd05b2032e6256a757bfd098274c9e30db934",
+        "care-final-report.png": "2ef7dc00b9a8c7a38609c4656176cca301e6e7eb7e3d6b7a051a6976117146a1",
+        "care-amendment.png": "9179074a16a51489e6d25e6640a7e044527a52d8f05c2fb99b6b7a8263b07638"
+      }
+    },
+    "unordered_care_browser": {
+      "command": ".venv/bin/python tests/e2e/unordered_import.py --output artifacts/unordered-e2e-final",
+      "passed": true,
+      "elapsed_seconds": 20.844,
+      "uploaded_instances": 16,
+      "all_instances_quarantined_before_identity_review": true,
+      "linked_order_count": 0,
+      "clinical_order_count_unchanged": true,
+      "imaging_order_count_unchanged": true,
+      "successful_frame_requests": 1,
+      "external_hosts_attempted": [],
+      "uncaught_browser_errors": [],
+      "result": {
+        "path": "artifacts/unordered-e2e-final/result.json",
+        "sha256": "deaa949cd9d36c2fec23189a10c21e2f362368c51f8d5a9513e23aebd2bef88d"
+      },
+      "log": {
+        "path": "artifacts/unordered-e2e-final.log",
+        "sha256": "deaa949cd9d36c2fec23189a10c21e2f362368c51f8d5a9513e23aebd2bef88d"
+      }
+    },
+    "normal_host_service_worker_cache": {
+      "command": ".venv/bin/python tests/e2e/viewer_cache_policy.py",
+      "passed": true,
+      "service_workers_allowed": true,
+      "service_worker_registrations": 1,
+      "active_service_workers": 1,
+      "cache_names_observed": 1,
+      "cache_entries_observed": 50,
+      "imaging_runtime_cache_entries": 0,
+      "dicom_cache_entries": 0,
+      "real_viewer_rendered": true,
+      "external_hosts_attempted": [],
+      "uncaught_browser_errors": [],
+      "result": {
+        "path": "artifacts/security-viewer-cache.json",
+        "sha256": "b181006586fff26da055fc63a321c55ccff0b3a14c36e355fcccd88b7155d964"
+      },
+      "log": {
+        "path": "artifacts/security-viewer-cache.log",
+        "sha256": "b181006586fff26da055fc63a321c55ccff0b3a14c36e355fcccd88b7155d964"
+      }
+    }
+  },
+  "tested_source_sha256": {
+    "backend/src/care_imaging/archive.py": "3789d55ea1b75204a25472d6c138a14cdda03d440ff63d2f020ee12d768d526b",
+    "backend/src/care_imaging/domain.py": "7ac922f33754804891a0e7c22b586aeb74ec81789ba8f14545bebc5d19132bce",
+    "backend/src/care_imaging/ingestion.py": "7cfc73a6c4dbd39fb8bb76793c30d7eb234815370e0f2792192abbbb526fffbb",
+    "backend/src/care_imaging/permissions.py": "8902cb604f2996127766dbeb36865518736682eb1c6635d03a14a2f1481e4b7d",
+    "backend/src/care_imaging/protocols.py": "b26ad24905edaf8dab547d6c98bc566d4452f831d5783717b17aa43f291a2b5a",
+    "backend/src/care_imaging/reporting.py": "213a0520317ea30e7b5892bfdf5ed0fe7dbab1f926ac4d974dde1a56f2b4242c",
+    "backend/src/care_imaging/serialization.py": "4db36d8dd4feb564f88e6b90840820d894dd631ee1899ae33179a16c8a4e1d3b",
+    "backend/src/care_imaging/viewer.py": "3b173da00783d1ae32609f355a03bff81fa037b6d34fb6099ef369cae76fbad9",
+    "frontend/src/features/reconciliation/PatientPicker.tsx": "a8c32fcb9841164746235f756f5254d62d7b14e2138a16f2cf042387261d819e",
+    "frontend/src/features/reconciliation/Reconciliation.tsx": "605f2c19db933eb8d67eac1f2e2fc29e4b9003f27ca4a6012f370f12b73fcf19",
+    "frontend/src/features/reporting/ReportWorkspace.tsx": "c2a74c99f069294d210ee4da214b5c9e1d232adad16dab9d53f060a724f4e91d",
+    "frontend/src/features/studies/Studies.tsx": "ab6fa024a4d8dcca1fbf30c89f89a9700b9013ad2de038df6a34c61f89721304",
+    "frontend/src/features/worklists/Worklist.tsx": "beae5ec78df7471a8c47bcf67d17d266536108f0200c8344aeda9272ec71d627",
+    "requirements-proof.lock": "6a4cfb45eda4567e67f8421566929bf557c4999d7396f30c0e05a53d5527f4f8",
+    "scripts/preview.py": "7661456581ce6a263d3483bf99875cbe54621121cbee9b3650ca7a27b5b67f25",
+    "tests/e2e/integrated_workflow.py": "aef45b0d26aac2a2016da4f55a8f1386a6dfde0c11d103eac046a0549a8f4b15",
+    "tests/e2e/unordered_import.py": "fee63c57ecc1cc5c049d5a98651cad4b576819711383381c3be1f39fa14adff4",
+    "tests/e2e/viewer_cache_policy.py": "85772e0174880bd07546d67356e23333f9ecc701ae5ff6c9a7579d5bf71f2d7b",
+    "tests/security/archive_adapter_live.py": "9d4ae3c35689d55c57e284a3aaf68fc5405ea9349e9ef32358ebc4b10acd31c6",
+    "tests/security/archive_isolation.py": "f835b530559a5634dfd3e05ff06a28f081b267488cf6a967e21bdaa4eea89dcf",
+    "tests/security/care_tenant_isolation.py": "af093b1908d8fee5299993163935c80292e8c4fd5cbbc82053a0b9ed3c8ef8b3",
+    "tests/security/live_staff_policy.py": "ab35274a03bf95100be2060d7adfafa9aefd2bd10ce1b40f1fd048f7cdae186a",
+    "tests/security/preview_boundary.py": "fa906cd12956609ec1ccbababf01dd7c8dd616ad82555891769779153834d88e",
+    "tests/security/test_imaging_api.py": "853d4b148652902bb508253c764d2c633e01079fad10f2e9e5949194ad70f43a",
+    "tests/security/test_ingestion_concurrency.py": "28ba9b0766a719812ab75cbcf753745495b362edc03c498a18a5a6e59b164a0e",
+    "tests/security/test_ingestion_idempotency.py": "8bc84b5a0739a419348be990501e83173fddde1ab7182d5a5fb4f692e42968de",
+    "tests/security/test_ingestion_integrity.py": "b01ac716c6c93e7d4051e7e968e96f1acf075b54f9079b532c15e1b2817b8829",
+    "tests/security/test_metadata_links.py": "6c8b15625da6b6e1fff43e4ac6cdbdf832d03a8ad74e6ab134733ac93d9a9ba7"
+  },
+  "limitations": [
+    "Separate configured CARE processes and databases were tested; shared-runtime database switching, shared tenant workers and hard process/service-identity isolation after compromise were not demonstrated.",
+    "The validated input/rendering profile here is generated uncompressed single-frame CT with explicit little-endian transfer syntax and MONOCHROME2; these checks do not establish diagnostic image quality or other modality/transfer-syntax support.",
+    "The ordered browser proof rendered a fresh-study frame; separate viewer volume/geometry and load results have their own evidence.",
+    "Original DICOM export is denied to ordinary viewer grants; a complete privileged audited export workflow is not claimed.",
+    "The stale-ingestion retry case is retained-record recovery, not a worker SIGKILL, power-loss or long-term durability test.",
+    "The callback case demonstrates that no callback route exists; it does not claim callback authentication or conformance.",
+    "CacheStorage counts are an observation of this deployed host after viewing; CARE has an active service worker and no general absence-of-service-workers claim is made.",
+    "Production network enforcement, independent security assessment, clinical validation and jurisdictional signature/retention requirements remain release gates."
+  ],
+  "evidence_contains_resource_identifiers_or_credentials": false
+}
