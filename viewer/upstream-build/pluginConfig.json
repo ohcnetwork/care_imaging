@@ -1,0 +1,5 @@
+{
+  "extensions": [{"packageName": "@care-imaging/ohif-extension"}],
+  "modes": [{"packageName": "@care-imaging/ohif-mode"}],
+  "public": []
+}

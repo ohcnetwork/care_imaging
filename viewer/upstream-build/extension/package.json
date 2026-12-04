@@ -1,0 +1,16 @@
+{
+  "name": "@care-imaging/ohif-extension",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "module": "src/index.tsx",
+  "main": "src/index.tsx",
+  "dependencies": {
+    "@cornerstonejs/core": "5.6.8",
+    "@cornerstonejs/tools": "5.6.8",
+    "@cornerstonejs/dicom-image-loader": "5.6.8",
+    "@ohif/core": "workspace:*",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

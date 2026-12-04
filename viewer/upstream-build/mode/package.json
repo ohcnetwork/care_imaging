@@ -1,0 +1,9 @@
+{
+  "name": "@care-imaging/ohif-mode",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "module": "src/index.tsx",
+  "main": "src/index.tsx",
+  "dependencies": {"@care-imaging/ohif-extension": "workspace:*"}
+}
