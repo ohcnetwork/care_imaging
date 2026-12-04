@@ -20,6 +20,12 @@ one S3 bucket and bucket-scoped credentials. Shared physical clusters are allowe
 only with credentials/network policies limiting each runtime to its own resources.
 Do not add runtime DB switching or global multi-tenant credential caches.
 
+Use distinct CARE token-signing keys, browser origins/cookie boundaries and
+Redis/broker instances or enforced namespaces/credentials per tenant. A token
+issued by one deployment must fail in the other even when user/resource IDs
+collide. A tenant's worker must not consume another tenant's queue. Merely
+prefixing plugin cache keys does not isolate host authentication or core caches.
+
 Tenant identity derives from deployment configuration and authenticated host
 context. Request body, query, client headers, DICOM identifiers and facility ID
 cannot select a tenant or archive. Archive routing uses operator-controlled

@@ -1,0 +1,30 @@
+# M0 SYNTHETIC-ONLY feasibility fixture. No CARE auth or production gateway.
+name: care-imaging-m0
+services:
+  archive:
+    image: jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa
+    command: ["/etc/orthanc/orthanc.json"]
+    ports:
+      - "127.0.0.1:8042:8042"
+    volumes:
+      - ../../artifacts/runtime/orthanc.json:/etc/orthanc/orthanc.json:ro
+      - synthetic-archive:/var/lib/orthanc/db
+    networks: [synthetic]
+  viewer:
+    image: ohif/app:v3.9.3@sha256:923bd7badd4b727adf4fea4d1fc02f825b005bc91e0e3715868c24695ba9dfc6
+    user: "0:0"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    ports:
+      - "127.0.0.1:3000:80"
+    volumes:
+      - ../../viewer/app-config.js:/usr/share/nginx/html/app-config.js:ro
+      - ../../artifacts/runtime/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [archive]
+    networks: [synthetic]
+networks:
+  synthetic:
+    driver: bridge
+volumes:
+  synthetic-archive:
+    labels:
+      care-imaging.purpose: synthetic-m0-only

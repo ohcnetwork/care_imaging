@@ -1,0 +1,128 @@
+{
+  "scope": "Executed local M0 only; not CARE integration, tenant isolation, enterprise durability or clinical acceptance",
+  "date_utc": "2026-12-04",
+  "host_pins": {
+    "schema_version": 1,
+    "purpose": "read-only discovery snapshots, not a supported release matrix",
+    "care": {
+      "url": "https://github.com/ohcnetwork/care.git",
+      "commit": "cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0",
+      "release": {
+        "tag": "v3.0.0",
+        "commit": "52e2e1fbba44c5b6a6213741f3d757818c6b7836"
+      },
+      "additional_tag_candidates": [
+        {
+          "tag": "v3.0.12",
+          "commit": "af235f7d1aff7adfa77b3007d2b747bcc22a9c41"
+        },
+        {
+          "tag": "v25.1.0",
+          "commit": "af235f7d1aff7adfa77b3007d2b747bcc22a9c41"
+        }
+      ]
+    },
+    "care_fe": {
+      "url": "https://github.com/ohcnetwork/care_fe.git",
+      "commit": "ce84840af1d125808d0f202285c530648d00da0b",
+      "release": {
+        "tag": "v3.0.32",
+        "commit": "0095bdde06670b3fd1cde1870199dcdfc0abf887"
+      }
+    }
+  },
+  "commands": {
+    "fresh_references": "python scripts/fetch_hosts.py artifacts/fresh-host-references",
+    "source_probes": "python -m unittest discover -s tests/discovery -v",
+    "runtime_proof": "./scripts/proof.sh"
+  },
+  "source_probes": {
+    "exit_code": 0,
+    "tests_run": 19,
+    "result": "OK",
+    "fresh_reference_tests_result": "OK"
+  },
+  "runtime_command_exit_code": 0,
+  "archive": {
+    "timestamp_utc": "2026-12-04T20:58:06.699817+00:00",
+    "scope": "M0 synthetic local SQLite/filesystem only; NOT CARE integration, custody, tenant security or clinical validation",
+    "orthanc_version": "1.13.1",
+    "plugins": {
+      "dicom-web": {
+        "Description": "Implementation of DICOMweb (QIDO-RS, STOW-RS and WADO-RS) and WADO-URI.",
+        "ExtendsOrthancExplorer": true,
+        "ID": "dicom-web",
+        "RootUri": "../dicom-web/app/client/index.html",
+        "Version": "1.24"
+      }
+    },
+    "stow_successes": 16,
+    "qido_series": 1,
+    "qido_instances": 16,
+    "wado_identical_sha256": 16,
+    "frame_pixel_data_identical": true,
+    "anonymous_archive_admin_status": 401,
+    "identical_duplicate_status": "AlreadyStored",
+    "total_fixture_bytes": 544000
+  },
+  "viewer": {
+    "timestamp_utc": "2026-12-04T20:58:14.418253+00:00",
+    "scope": "Synthetic upstream render feasibility only; no clinical or latency SLO claim",
+    "browser": "156.0.8078.79",
+    "headless": true,
+    "render_backend": "Chromium SwiftShader software WebGL",
+    "elapsed_navigation_to_canvas_seconds": 4.933,
+    "successful_frame_responses": 16,
+    "external_network_requests_intercepted": [],
+    "blocked_optional_google_font_attempts": [
+      {
+        "host": "fonts.googleapis.com",
+        "resource_type": "stylesheet",
+        "reason": "csp"
+      },
+      {
+        "host": "fonts.googleapis.com",
+        "resource_type": "stylesheet",
+        "reason": "csp"
+      },
+      {
+        "host": "fonts.googleapis.com",
+        "resource_type": "stylesheet",
+        "reason": "csp"
+      }
+    ],
+    "expected_font_csp_console_errors": 3,
+    "http_errors": [],
+    "uncaught_errors": [],
+    "caught_error_toast": false,
+    "canvas": {
+      "events": 4,
+      "canvases": [
+        {
+          "width": 1110,
+          "height": 939,
+          "grayscale_levels": 218,
+          "min": 0,
+          "max": 255,
+          "nonblack_samples": 18046
+        }
+      ]
+    },
+    "screenshot_sha256": "6160d0ca876fe006fe22452be8608eefc8a11768aef349f2985e8caaa375cf00"
+  },
+  "archive_image": "jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa",
+  "viewer_image": "ohif/app:v3.9.3@sha256:923bd7badd4b727adf4fea4d1fc02f825b005bc91e0e3715868c24695ba9dfc6",
+  "local_log_sha256": {
+    "artifacts/proof-final.log": "99a96f3738e6bc9f135e5b506e96556f09c5ba6a7a08db66260590c7af5726a0",
+    "artifacts/discovery/final-source-probes.log": "743a70a3f5c46aa5f6b6176dabf6d25e77dcaf46a2714efdf15e096f9c0453bd",
+    "artifacts/discovery/fresh-source-probes.log": "e1cb02f7eab52960bc4027aa55d3279dd21ac3c44a26cdb7a3884ce8b50cb86f"
+  },
+  "limits": [
+    "Only generated single-frame CT Explicit VR Little Endian tested",
+    "SQLite/filesystem only",
+    "Fixed synthetic-study proxy is not CARE authorization",
+    "Older OHIF is not approved for shipping",
+    "Optional external font attempts blocked and recorded",
+    "No host install/disable/migration/regression or two-tenant runtime tests"
+  ]
+}

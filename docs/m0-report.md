@@ -22,10 +22,13 @@ patched, and no old plugin was replaced or imported.
 | Order lifecycle | No demonstrated transactional order outbox contract | Separately review event hook or post-commit signal/outbox + reconciliation design |
 | FE extension | Current action slot is in report item; released candidate lacks it | Separate generic order-level slot proposal; no DOM/override workaround |
 | Viewer | Recent releases declare Cornerstone AI package | Older upstream release used for M0 only; maintained no-AI shipping baseline unresolved |
-| Runtime experiment | See [runtime proof](runtime-proof.md) for executed image/version, commands and measurements | A synthetic render is not host integration, security, clinical accuracy or durability acceptance |
+| Runtime experiment | Independently repeated `./scripts/proof.sh` exited 0: 16 STOW, 16 exact WADO hashes, frame bytes match, real OHIF render with no caught error toast; optional fonts blocked | A synthetic render is not host integration, security, clinical accuracy or durability acceptance |
 
 Source logs are under ignored `artifacts/discovery/`; the committed tests and exact
 pins reproduce them. No GitHub Actions run is claimed; local commands passed.
+The [committed local evidence](evidence/2026-12-04-local.json) captures exact runtime
+versions, image pins, results and hashes; [runtime proof](runtime-proof.md) records
+failed packaging/startup assumptions and the corrected viewer query fixture.
 One early fresh-checkout test was started before its fetch finished and failed
 for missing release objects; after fetch completed, all 19 passed. CI sequences
 fetch then tests. This was a harness invocation error, not a host contract failure.

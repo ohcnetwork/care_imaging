@@ -30,7 +30,11 @@ The official [jodogne image family](https://orthanc.uclouvain.be/book/users/dock
 
 `jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa`
 
-Its inspected manifest has 12 layers totaling about 285 MB compressed and targets linux/amd64. Its source build family is [`jodogne/OrthancDocker`](https://github.com/jodogne/OrthancDocker); the currently inspected source commit `5e037e116e025d1b2ee9551002c4f318fcf2c015` is not established as the image's exact build source. The immutable registry digest identifies the actual artifact. Do not infer the bundled plugin versions from its core version tag or substitute the Orthanc Team table above: capture `/system` and `/plugins/{id}` from the successfully launched artifact. Successful pull/start/retrieval and the runtime plugin versions belong in the proof evidence. Until then, this is a candidate fallback only.
+Its inspected manifest has 12 layers totaling about 285 MB compressed and targets linux/amd64. Its source build family is [`jodogne/OrthancDocker`](https://github.com/jodogne/OrthancDocker); the currently inspected source commit `5e037e116e025d1b2ee9551002c4f318fcf2c015` is not established as the image's exact build source. The immutable registry digest identifies the actual artifact. Do not infer the bundled plugin versions from its core version tag or substitute the Orthanc Team table above.
+
+The synthetic runtime proof successfully launched this smaller image and captured `/system` **Orthanc 1.13.1** and `/plugins/dicom-web` **DICOMweb 1.24**, with only the DICOMweb shared library enabled. Its archive checks observed STOW of 16 generated CT instances, QIDO instance count 16, byte-identical original WADO retrieval for all 16 instances, exact frame bytes, and anonymous retrieval denied with HTTP 401. These are bounded runtime observations in [the proof](../runtime-proof.md), not evidence for the unstarted Orthanc Team image or its PostgreSQL/S3/worklist profile. The independent OHIF rendering result is reported with that proof.
+
+This broad image also bundles unused optional plugins, including its own viewer plugins. Load only the explicit DICOMweb shared library for the proof, not the whole plugin directory. The dependency check of the standalone OHIF lock below does not certify every unused artifact in the archive image as AI-free. The full artifact SBOM and removal/selection of unneeded runtime artifacts remain shipping gates.
 
 ## Viewer selection: failed no-AI assumption
 

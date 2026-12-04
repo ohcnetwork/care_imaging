@@ -4,11 +4,11 @@ M0 discovery, 2026-12-04. This is an evidence inventory and test plan, not a DIC
 
 | Area | Candidate component / profile | Current evidence | Remaining gate |
 | --- | --- | --- | --- |
-| DICOMweb STOW-RS | Orthanc 1.13.1 + DICOMweb 1.24, Explicit VR LE CT | Runtime proof owned separately | Check durable receipt and identical/conflicting SOP policy in application ingestion |
-| QIDO-RS study/series/instances | Same | Runtime proof owned separately | Tenant/study-scoped authorization, deny broad QIDO |
-| WADO-RS metadata and frames | Same | Runtime proof owned separately | Content negotiation, range/multipart, cancellation, PHI caching, URI rewrite |
-| Original DICOM retrieval | Same | Runtime proof owned separately | Hash after restart and index/object restore; original provenance policy |
-| Rendering | OHIF 3.9.3 / Cornerstone3D 2.2.20, synthetic CT | Runtime proof owned separately; older build is not shipping-approved | Maintained no-AI build decision, security/SBOM, orientation/windowing/calibration review |
+| DICOMweb STOW-RS | `jodogne/orthanc-plugins:1.13.1`, runtime core 1.13.1 + DICOMweb 1.24, Explicit VR LE CT | Runtime proof observed STOW of 16 generated instances; Orthanc Team 26.11.1 image could not be extracted | Check durable receipt and identical/conflicting SOP policy in application ingestion |
+| QIDO-RS study/series/instances | Same fallback | Runtime proof observed one series and 16 instances | Tenant/study-scoped authorization, deny broad QIDO |
+| WADO-RS metadata and frames | Same fallback | Runtime proof observed metadata and exact frame bytes | Content negotiation, range/multipart, cancellation, PHI caching, URI rewrite |
+| Original DICOM retrieval | Same fallback | Runtime proof observed byte-identical retrieval of all 16 instances | Hash after restart and index/object restore; original provenance policy |
+| Rendering | OHIF 3.9.3 / Cornerstone3D 2.2.20, synthetic CT | Revised real frame/canvas proof passed (16 frame responses, 218 grayscale levels); caught error fixed in synthetic scoped-QIDO fixture; three optional external font loads blocked by CSP and documented. Older build is not shipping-approved | Maintained no-AI build decision, security/SBOM, orientation/windowing/calibration review |
 | Compressed / multiframe / other modalities | No validated profile | Not tested | Lawful fixtures for each syntax/SOP/modality and visible unsupported state |
 | MPR / 3D / priors / SR / SEG / PR | No validated profile | Not tested | Known geometry and interoperability/round-trip tests |
 | PostgreSQL index | Upstream plugin 11.0 | Upstream release/build manifest only | Pin database image/provider, real index persistence/restart/restore/failure tests |

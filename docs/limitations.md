@@ -38,7 +38,9 @@ archive storage. It has no CARE patient/order/report linkage, authorization,
 viewer-session issuer or production gateway. The static study allowlist and local
 credentials are test harness controls. Do not reuse this proxy for clinical data.
 No cloud/edge port or public archive is provisioned; only loopback HTTP ports are
-published locally. No PostgreSQL/S3 provider, duplicate conflict policy, ingest
+published locally. The dedicated Docker bridge does not enforce egress restrictions;
+the browser probe blocks external requests and records three CSP-blocked optional
+Google font attempts from the prebuilt viewer. No PostgreSQL/S3 provider, duplicate conflict policy, ingest
 custody guarantees, crash recovery or backup/restore has been verified by this demo.
 
 Compressed syntaxes, multiframe, MR/US/CR/DX, MPR geometry, calibrated measurement,
