@@ -47,8 +47,9 @@ switching or a production service-identity boundary on this shared development O
 | Local orchestration and chart | 14 safety/template checks passed; final prepared `up` preserved all nine healthy components with no actions or PID changes |
 | Maintained storage | [SeaweedFS local proof](evidence/seaweed-local.json), [archive isolation](evidence/seaweed-isolation.json), [guarded synthetic copy](evidence/seaweed-synthetic-copy.json), [CARE receipt/link audit](evidence/seaweed-care-audit.json) |
 | Current-provider recovery | [113 original hashes, 84 receipts and captured clinical links restored into new resources](evidence/seaweed-restore-local.json); B unchanged; ciphertext tampering rejected |
+| Storage capacity failure/recovery | [Bounded provider correction and same-original edge recovery](evidence/seaweed-capacity-recovery-local.json); all 252 existing originals kept identical hashes; operator retry required |
 | Edge interoperability | [Declared Linux simulator roles and limitations](evidence/edge-local.json); real protocols do not establish equipment qualification or durable Storage Commitment |
-| Viewer performance | [Measured workload and retained failures](performance-baseline.md), including 1/10 actual authorized viewers; no production latency/capacity promise |
+| Viewer performance | [Measured workload and retained failures](performance-baseline.md): 1/10 actual authorized viewers on both CT sizes; [larger-case evidence](evidence/viewer-performance-20m.json) contains 44 sessions and 1,760 frame checks under the declared 8 GiB browser guard; no production latency/capacity promise |
 
 Logs and originals are intentionally ignored under `artifacts/`; sanitized
 evidence includes their hashes. Interrupted runs, rejected snapshot candidates

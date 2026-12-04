@@ -77,8 +77,12 @@ at that time; current patches and executed tests supersede their resolved gates.
 ## Release and performance
 
 Benchmarks apply only to their saved workload, hardware, network and dependency
-snapshot. Tiny CT results cannot establish the proposed 20 MiB/300 MiB/1 GiB, WAN,
-concurrent-ingest, cost or availability targets unless those cases were executed.
+snapshot. The generated 544 KB and 20 MiB CT cases completed at one and ten
+concurrent browser contexts. The larger ten-viewer case exceeded the initial
+6 GiB summed-Chrome-RSS guard; the separately declared 8 GiB run passed, peaking
+at 6.59 GiB summed RSS. Contexts share a software-rendered browser on loopback;
+this is not ten physical clinical workstations. The proposed 300 MB/1 GB, WAN,
+concurrent-ingest, cost and availability targets remain unmeasured.
 
 Dependency scans and component SBOMs are point-in-time evidence. Complete container
 and codec inventories, license/source obligations, signed artifacts, update/rollback
