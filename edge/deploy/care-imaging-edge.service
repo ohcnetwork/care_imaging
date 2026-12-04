@@ -1,0 +1,21 @@
+[Unit]
+Description=CARE Imaging facility edge relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=care-imaging
+Group=care-imaging
+UMask=0077
+ExecStart=/opt/care-imaging-edge/.venv/bin/care-imaging-edge --config /etc/care-imaging/edge.json run
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/care-imaging-edge
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,47 @@
+# Synthetic Linux edge protocol validation; never expose these ports to the Internet.
+name: care-imaging-edge
+services:
+  orthanc:
+    image: jodogne/orthanc-plugins:1.13.1@sha256:fcce4cfa93f6e98da82457a43c70b580b3ae6d07e9bbbcb837aee656309e03fa
+    command: ["/etc/orthanc/edge.json"]
+    ports:
+      - "127.0.0.1:8046:8042"
+      - "127.0.0.1:4243:4242"
+    volumes:
+      - ../../artifacts/edge/orthanc.json:/etc/orthanc/edge.json:ro
+      - ../../artifacts/edge/libOrthancWorklists.so:/opt/edge/libOrthancWorklists.so:ro
+      - synthetic-edge:/var/lib/orthanc/db
+    networks:
+      edge:
+        ipv4_address: 172.28.50.2
+  simulator:
+    image: python:3.13.9-slim@sha256:326df678c20c78d465db501563f3492d17c42a4afe33a1f2bf5406a1d56b0e86
+    profiles: [proof]
+    working_dir: /proof
+    environment:
+      PYTHONPATH: /deps:/proof/edge/src
+      EDGE_BASE_URL: http://orthanc:8042
+      EDGE_DICOM_HOST: orthanc
+      EDGE_DICOM_PORT: "4242"
+      EDGE_SIMULATOR_AET: CARE_COMMIT
+    volumes:
+      - ../tests:/proof/edge/tests:ro
+      - ../src:/proof/edge/src:ro
+      - ../.venv/lib/python3.13/site-packages:/deps:ro
+      - ../../artifacts/synthetic:/proof/artifacts/synthetic:ro
+      - ../../artifacts/edge/credentials.json:/proof/artifacts/edge/credentials.json:ro
+      - ../../artifacts/edge/protocols-care_commit.json:/proof/artifacts/edge/protocols-care_commit.json
+      - ../../artifacts/edge/storage-commitment.json:/proof/artifacts/edge/storage-commitment.json
+    networks:
+      edge:
+        ipv4_address: 172.28.50.3
+networks:
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.50.0/24
+          gateway: 172.28.50.1
+volumes:
+  synthetic-edge:
+    labels: {care-imaging.purpose: synthetic-edge-only}

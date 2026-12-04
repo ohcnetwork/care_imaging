@@ -1,0 +1,6 @@
+CARE Imaging Edge is new MIT-licensed code. Python dependencies are separate
+installations and retain their licenses: pynetdicom and pydicom (MIT), HTTPX
+(BSD-3-Clause), and their respective transitive dependencies. The package does
+not bundle Orthanc, its AGPL/GPL plugins, a viewer, MinIO, or SeaweedFS. Those
+upstream components remain separate network-connected artifacts with their own
+licenses and notices. A release bundle must retain dependency notices and SBOMs.

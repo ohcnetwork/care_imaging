@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling==1.28.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "care-imaging-edge"
+version = "0.1.0"
+description = "Bounded Linux facility relay for CARE Imaging and upstream Orthanc"
+requires-python = ">=3.13"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+readme = "README.md"
+dependencies = ["httpx==0.28.1", "pydicom==3.0.2", "pynetdicom==3.0.4"]
+
+[project.scripts]
+care-imaging-edge = "care_imaging_edge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/care_imaging_edge"]
