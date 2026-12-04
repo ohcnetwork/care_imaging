@@ -53,7 +53,6 @@ Run the real network checks from the imaging repository:
 .venv/bin/python tests/security/preview_boundary.py
 .venv/bin/python tests/security/preview_boundary.py --base-url http://127.0.0.1:3002 --seed artifacts/integration/seed-b.json --output artifacts/security-preview-b.json
 .venv/bin/python tests/security/care_tenant_isolation.py
-.venv/bin/python tests/security/live_staff_policy.py
 ```
 
 `archive_isolation.py` is read-only. It verifies both tenant archives contain the
@@ -99,6 +98,7 @@ The browser journeys run from the repository with the same generated seed:
 ```bash
 .venv/bin/python tests/e2e/integrated_workflow.py --seed artifacts/integration/seed-a.json --inject-link-failure --output artifacts/integrated-e2e-recovery
 .venv/bin/python tests/e2e/unordered_import.py
+.venv/bin/python tests/security/live_staff_policy.py
 ```
 
 The ordered journey creates a fresh clinical order, imports fresh DICOM UIDs,
