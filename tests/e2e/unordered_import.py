@@ -7,6 +7,7 @@ ServiceRequest or ImagingOrder. Only generated DICOM and task-local seed data.
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ from pydicom import dcmread
 from integrated_workflow import (
     care_api,
     rendered_canvas,
+    select_care_option,
     successful_response,
     synthetic_stack,
 )
@@ -88,7 +90,14 @@ def main():
 
         context.route("**/*", guard)
         page = context.new_page()
+        console_errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on(
+            "console",
+            lambda message: console_errors.append(message.text)
+            if message.type == "error"
+            else None,
+        )
 
         def observe(response):
             path = urlsplit(response.url).path
@@ -134,7 +143,11 @@ def main():
             before_core = care_api(page, core_list)["count"]
             before_imaging = care_api(page, imaging_list)["count"]
             page.goto(base + worklist)
-            page.get_by_test_id("order-select").select_option("")
+            select_care_option(
+                page,
+                page.get_by_test_id("order-select"),
+                label="Unmatched import — reconciliation required",
+            )
             page.get_by_label("Import reason", exact=True).fill(
                 "Generated external CT with no local clinical order; verify synthetic identity before use"
             )
@@ -151,9 +164,15 @@ def main():
             study_id, case_id = study_ids.pop(), cases.pop()
             page.goto(base + worklist + "/reconciliation")
             card = page.get_by_test_id("reconciliation-case-" + case_id)
-            card.get_by_test_id("reconciliation-target").select_option("patient")
-            card.get_by_test_id("reconciliation-patient-identifier-type").select_option(
-                identifier["config"]["id"]
+            select_care_option(
+                page,
+                card.get_by_test_id("reconciliation-target"),
+                label="External study — patient only",
+            )
+            select_care_option(
+                page,
+                card.get_by_test_id("reconciliation-patient-identifier-type"),
+                label=identifier["config"]["config"]["display"],
             )
             card.get_by_test_id("reconciliation-patient-identifier").fill(
                 identifier["value"]
@@ -225,7 +244,7 @@ def main():
             )
             assert care_api(page, core_list)["count"] == before_core
             assert care_api(page, imaging_list)["count"] == before_imaging
-            assert not errors and not external
+            assert not errors and not external and not console_errors
             page.locator("#app-loading").wait_for(state="hidden")
             page.screenshot(
                 path=str(args.output / "care-unordered-study.png"), full_page=True
@@ -233,6 +252,8 @@ def main():
             result = {
                 "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                 "scope": "Actual synthetic CARE unordered import/patient-search/review/viewer; no fabricated clinical order",
+                "ui_phase": "official-care-ui-registry",
+                "care_select_portals_used": True,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
                 "uploaded_instances": len(ingestions),
                 "all_instances_quarantined_before_identity_review": True,
@@ -245,6 +266,12 @@ def main():
                 "successful_frame_requests": len(frames),
                 "external_hosts_attempted": external,
                 "uncaught_browser_errors": errors,
+                "browser_console_errors": console_errors,
+                "screenshots": {
+                    path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                    for path in args.output.glob("*.png")
+                    if path.name != "failure.png"
+                },
             }
             (args.output / "result.json").write_text(
                 json.dumps(result, indent=2) + "\n"

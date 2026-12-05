@@ -8,6 +8,7 @@ its own short-lived viewer grant.
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -44,7 +45,7 @@ def main():
         "tenant_id", ""
     ).startswith("synthetic-"):
         raise RuntimeError("Explicit generated-data deployment seed required")
-    errors, external = [], []
+    errors, external, console_errors = [], [], []
     session = None
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -83,6 +84,12 @@ def main():
         context.route("**/*", guard)
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on(
+            "console",
+            lambda message: console_errors.append(message.text)
+            if message.type == "error"
+            else None,
+        )
         try:
             page.goto(args.origin.rstrip("/") + "/login")
             page.locator("#username").fill(seed["username"])
@@ -132,20 +139,27 @@ def main():
                 evidence["imaging_runtime_cache_entries"] == 0
                 and evidence["dicom_cache_entries"] == 0
             )
-            assert not errors and not external
+            assert not errors and not external and not console_errors
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            screenshot = args.output.with_suffix(".png")
+            page.screenshot(path=str(screenshot), full_page=True)
             evidence.update(
                 {
                     "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                     "scope": "Task-local CARE normal service-worker behavior with generated CT viewing; CacheStorage observation only",
+                    "ui_phase": "official-care-ui-registry",
                     "service_workers_allowed": True,
                     "real_viewer_rendered": True,
                     "external_hosts_attempted": sorted(set(external)),
                     "uncaught_browser_errors": errors,
+                    "browser_console_errors": console_errors,
                     "passed": True,
                     "credentials_in_evidence": False,
+                    "screenshot_sha256": hashlib.sha256(
+                        screenshot.read_bytes()
+                    ).hexdigest(),
                 }
             )
-            args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(evidence, indent=2) + "\n")
             print(json.dumps(evidence, indent=2))
         finally:

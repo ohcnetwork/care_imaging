@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import time
@@ -125,6 +126,38 @@ def care_api(page, path, *, method="GET", body=None):
     )
 
 
+def select_care_option(page, control, *, label):
+    """Use the visible CARE Select trigger and its portalled option popup."""
+    expect(control).to_have_attribute("data-slot", "select-trigger")
+    expect(control).to_be_enabled()
+    control.click()
+    option = page.get_by_role("option", name=label, exact=isinstance(label, str))
+    expect(option).to_be_visible()
+    option.click()
+    expect(control).to_be_focused()
+    expect(page.get_by_role("listbox")).to_have_count(0)
+
+
+def shared_react_evidence(page):
+    """Read public framework exports through the inspected federation providers."""
+    evidence = page.evaluate("""async () => {
+      const scope = globalThis.__federation_shared__.default;
+      async function provider(name) {
+        const versions = Object.keys(scope[name]);
+        const module = await (await scope[name][versions[0]].get())();
+        return { versions, module };
+      }
+      const react = await provider('react');
+      const shim = await provider('use-sync-external-store/shim');
+      const reactHook = react.module.useSyncExternalStore ?? react.module.default?.useSyncExternalStore;
+      const shimHook = shim.module.useSyncExternalStore ?? shim.module.default?.useSyncExternalStore;
+      return { react_versions:react.versions, shim_versions:shim.versions,
+        native_use_sync_external_store_is_shared: typeof reactHook === 'function' && reactHook === shimHook };
+    }""")
+    assert evidence["native_use_sync_external_store_is_shared"], evidence
+    return evidence
+
+
 def rendered_canvas(frame):
     frame.wait_for_function(
         """() => [...document.querySelectorAll('canvas')].some(canvas => {
@@ -143,6 +176,42 @@ def rendered_canvas(frame):
     })""",
         timeout=120000,
     )
+
+
+def viewer_design_evidence(frame):
+    """Observe loaded fonts and computed styles without changing viewer state."""
+    evidence = frame.evaluate("""async () => {
+      await document.fonts.ready;
+      const root = document.querySelector('[data-testid="care-ohif-workstation"]');
+      const button = root.querySelector('button');
+      const style = getComputedStyle(root), control = getComputedStyle(button);
+      return {
+        font_family: style.fontFamily,
+        background: style.backgroundColor,
+        button_radius: control.borderRadius,
+        button_corner_shape: control.getPropertyValue('corner-shape'),
+        supports_superellipse: CSS.supports('corner-shape', 'superellipse(1.6)'),
+        font_faces: [...document.fonts].filter(face => /Figtree|Geist/.test(face.family)).map(face => ({family:face.family,status:face.status}))
+      };
+    }""")
+    assert "Figtree" in evidence["font_family"], evidence
+    # CSS optimizers may serialize the same neutral CARE token in Display P3.
+    background = evidence["background"]
+    p3 = re.fullmatch(r"color\(display-p3 ([0-9.]+) ([0-9.]+) ([0-9.]+)\)", background)
+    equivalent_p3 = bool(
+        p3 and all(abs(float(channel) - 0.03939) < 0.00002 for channel in p3.groups())
+    )
+    assert background == "oklch(0.145 0 0)" or equivalent_p3, evidence
+    evidence["matches_neutral_care_background_token"] = True
+    assert evidence["button_radius"] == (
+        "10px" if evidence["supports_superellipse"] else "8px"
+    ), evidence
+    for family in ("Figtree", "Geist"):
+        assert any(
+            family in face["family"] and face["status"] == "loaded"
+            for face in evidence["font_faces"]
+        ), evidence
+    return evidence
 
 
 def main():
@@ -218,12 +287,45 @@ def main():
 
         context.route("**/*", guard)
         page = context.new_page()
+        console_errors = []
+        expected_transport_console_errors = []
         page.on("pageerror", lambda error: page_errors.append(str(error)))
-        page.on("dialog", lambda dialog: dialog.accept())
+
+        def observe_console(message):
+            if message.type != "error":
+                return
+            path = urlsplit(message.location.get("url", "")).path
+            if (
+                args.inject_link_failure
+                and path.startswith("/api/care_imaging/studies/")
+                and path.endswith("/report-links/")
+                and "net::ERR_CONNECTION_FAILED" in message.text
+            ):
+                expected_transport_console_errors.append(message.text)
+            else:
+                console_errors.append(message.text)
+
+        page.on("console", observe_console)
+        native_dialogs = []
+
+        def reject_native_dialog(dialog):
+            native_dialogs.append(dialog.type)
+            dialog.dismiss()
+
+        page.on("dialog", reject_native_dialog)
         frame_paths = []
+        viewer_fonts = []
 
         def response_observer(response):
             path = urlsplit(response.url).path
+            if path.startswith("/imaging-viewer/") and path.endswith(".woff2"):
+                viewer_fonts.append(
+                    {
+                        "path": path,
+                        "status": response.status,
+                        "sha256": hashlib.sha256(response.body()).hexdigest(),
+                    }
+                )
             if "/care_imaging/viewer/" in path and "/frames/" in path:
                 frame_responses.append(response.status)
                 frame_paths.append(path)
@@ -308,8 +410,22 @@ def main():
             )
             page.goto(base + worklist)
             expect(page.get_by_test_id("imaging-root")).to_be_visible(timeout=60000)
+            framework = shared_react_evidence(page)
             row = page.get_by_test_id("order-row-" + seed["imaging_order_id"])
             expect(row).to_be_visible()
+            navigation = page.get_by_role(
+                "navigation", name="Imaging navigation", exact=True
+            )
+            navigation.get_by_role("tab", name="Radiologist", exact=True).click()
+            page.wait_for_url(base + worklist + "/radiologist")
+            expect(
+                navigation.get_by_role("tab", name="Radiologist", exact=True)
+            ).to_have_attribute("aria-selected", "true")
+            navigation.get_by_role("tab", name="Technician", exact=True).click()
+            page.wait_for_url(base + worklist)
+            expect(
+                navigation.get_by_role("tab", name="Technician", exact=True)
+            ).to_have_attribute("aria-selected", "true")
             # Verify the generic core extension before any DiagnosticReport exists.
             page.goto(
                 base
@@ -328,7 +444,11 @@ def main():
             )
             print("Verified core clinical order extension before reporting", flush=True)
             page.goto(base + worklist)
-            page.get_by_test_id("order-select").select_option(seed["imaging_order_id"])
+            select_care_option(
+                page,
+                page.get_by_test_id("order-select"),
+                label=re.compile(re.escape(seed["accession"])),
+            )
             page.get_by_test_id("upload-files").set_input_files(files)
             page.get_by_test_id("upload-submit").click()
             expect(
@@ -348,8 +468,10 @@ def main():
                 page.goto(base + worklist + "/reconciliation")
                 for case_id in cases:
                     card = page.get_by_test_id("reconciliation-case-" + case_id)
-                    card.get_by_test_id("reconciliation-order").select_option(
-                        seed["imaging_order_id"]
+                    select_care_option(
+                        page,
+                        card.get_by_test_id("reconciliation-order"),
+                        label=re.compile(re.escape(seed["accession"])),
                     )
                     card.get_by_test_id("reconciliation-reason").fill(
                         "Generated fixture identity, issuer and accession verified against the synthetic CARE order"
@@ -382,6 +504,10 @@ def main():
             expect(viewer).to_be_visible(timeout=30000)
             iframe = viewer.element_handle().content_frame()
             rendered_canvas(iframe)
+            design = viewer_design_evidence(iframe)
+            assert len(viewer_fonts) >= 2 and all(
+                item["status"] == 200 for item in viewer_fonts
+            ), viewer_fonts
             assert frame_responses and all(status == 200 for status in frame_responses)
             expected_sops = {
                 str(pydicom.dcmread(path, stop_before_pixels=True).SOPInstanceUID)
@@ -397,13 +523,27 @@ def main():
                 path=str(args.output / "care-ohif-render.png"), full_page=True
             )
             print("Verified actual OHIF pixels inside CARE iframe", flush=True)
+            successful_response(
+                page,
+                f"/viewer-sessions/{issued_session['id']}/revoke/",
+                lambda: page.get_by_role(
+                    "button", name="End session", exact=True
+                ).click(),
+                expected=(204,),
+            )
+            expect(page.get_by_test_id("viewer-frame")).to_have_count(0)
+            assert iframe.is_detached(), (
+                "Ending the CARE viewer session retained its iframe"
+            )
             page.goto(base + worklist)
             page.get_by_test_id("order-row-" + seed["imaging_order_id"]).get_by_role(
                 "button", name="Manage", exact=True
             ).click()
-            manage = page.get_by_role("region", name="Manage imaging order", exact=True)
+            manage = page.get_by_role("dialog", name="Manage imaging order", exact=True)
             for status in ("arrived", "acquiring", "acquired", "qc"):
-                manage.get_by_label("Next status").select_option(status)
+                select_care_option(
+                    page, manage.get_by_label("Next status"), label=status
+                )
                 manage.get_by_label("Transition reason", exact=True).fill(
                     "Synthetic clinical workflow verification"
                 )
@@ -430,7 +570,9 @@ def main():
             expect(manage.get_by_label("Transition reason", exact=True)).to_have_value(
                 ""
             )
-            manage.get_by_label("Next status").select_option("reporting")
+            select_care_option(
+                page, manage.get_by_label("Next status"), label="reporting"
+            )
             manage.get_by_label("Transition reason", exact=True).fill(
                 "Synthetic QC complete; ready for interpretation"
             )
@@ -443,8 +585,10 @@ def main():
             )
             page.goto(base + worklist + f"/orders/{seed['imaging_order_id']}/report")
             if page.get_by_label("Study for interpretation", exact=True).count():
-                page.get_by_label("Study for interpretation", exact=True).select_option(
-                    study_id
+                select_care_option(
+                    page,
+                    page.get_by_label("Study for interpretation", exact=True),
+                    label="CT · 16 instances",
                 )
             conclusion = "Synthetic phantom reviewed. This generated study has no clinical interpretation."
             page.get_by_label("Conclusion", exact=True).fill(conclusion)
@@ -476,10 +620,13 @@ def main():
             expect(
                 page.get_by_role("button", name="Finalize report", exact=True)
             ).to_be_enabled()
+            page.get_by_role("button", name="Finalize report", exact=True).click()
+            final_confirmation = page.get_by_role("alertdialog")
+            expect(final_confirmation).to_be_visible()
             final = successful_response(
                 page,
                 f"/diagnostic_report/{report_id}/",
-                lambda: page.get_by_role(
+                lambda: final_confirmation.get_by_role(
                     "button", name="Finalize report", exact=True
                 ).click(),
                 method="PUT",
@@ -500,13 +647,17 @@ def main():
                 flush=True,
             )
             page.get_by_role("button", name="Amend report", exact=True).click()
-            page.get_by_label("Amendment reason", exact=True).fill(
+            amendment_dialog = page.get_by_role(
+                "dialog", name="Amend report", exact=True
+            )
+            expect(amendment_dialog).to_be_visible()
+            amendment_dialog.get_by_label("Amendment reason", exact=True).fill(
                 "Correct generated transcription for versioning verification"
             )
             amendment = successful_response(
                 page,
                 f"/diagnostic_report/{report_id}/amend/",
-                lambda: page.get_by_role(
+                lambda: amendment_dialog.get_by_role(
                     "button", name="Create amendment", exact=True
                 ).click(),
             )
@@ -558,9 +709,23 @@ def main():
                 "Uncaught browser errors occurred; inspect ignored local diagnostics"
             )
             assert not external, "Unexpected external network requests occurred"
+            assert not console_errors, "Browser console errors occurred"
+            assert not native_dialogs, (
+                "A native browser dialog bypassed the CARE UI confirmation"
+            )
             report = {
                 "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                 "scope": "Local synthetic CARE UI integration; not clinical validation or production security approval",
+                "ui_phase": "official-care-ui-registry",
+                "care_select_portals_used": True,
+                "care_manage_dialog_used": True,
+                "care_tabs_route_navigation_used": True,
+                "framework_sharing": framework,
+                "care_report_confirmation_dialogs_used": True,
+                "native_browser_dialogs": native_dialogs,
+                "viewer_design": design,
+                "self_hosted_viewer_font_responses": viewer_fonts,
+                "host_end_session_revoked_and_detached_iframe": True,
                 "browser": browser.version,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
                 "uploaded_instances": len(ingestions),
@@ -571,6 +736,8 @@ def main():
                 "study_uid": study_uid,
                 "external_request_hosts_attempted": sorted(set(external)),
                 "uncaught_browser_errors": page_errors,
+                "browser_console_errors": console_errors,
+                "expected_injected_transport_console_errors": expected_transport_console_errors,
                 "injected_provenance_link_network_failures": len(link_faults),
                 "screenshots": {
                     path.name: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -589,7 +756,12 @@ def main():
             )
             (args.output / "failure-errors.json").write_text(
                 json.dumps(
-                    {"page_errors": page_errors, "external_hosts": external}, indent=2
+                    {
+                        "page_errors": page_errors,
+                        "console_errors": console_errors,
+                        "external_hosts": external,
+                    },
+                    indent=2,
                 )
             )
             raise
