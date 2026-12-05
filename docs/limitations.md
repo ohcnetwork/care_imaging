@@ -92,4 +92,5 @@ No live clinical deployment, certification or production SLO is claimed.
 
 All performed archive/database/backup/restore/copy operations used isolated,
 task-generated fixtures. Existing user clinical data and plugins remain untouched.
-Nothing was published externally or deployed to production.
+Source-repository publication was authorized separately from the local build.
+No production system was deployed and no existing clinical data was migrated.

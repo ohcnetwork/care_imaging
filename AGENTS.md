@@ -6,6 +6,12 @@ user subsequently authorized the complete local CARE integration. Implementation
 now proceeds on `m1-integrated-care`, with isolated host worktrees under
 `/workspace/integration`; the original host reference trees stay unchanged.
 
+On 2026-12-05 the user additionally requested matching the official CARE UI
+design system and pushing the finished repository to their organization. This
+authorizes source-repository publication after UI verification and a history
+secret/data audit. It does not authorize production deployment or clinical data
+migration. Preserve the previous evidence as its dated validation scope.
+
 - Do not access, copy, import, fork or depend on care_radiology,
   care_radiology_fe, care_radiology_dicom_enabler or care-ecosystem/Viewers.
 - Host references are read-only, pinned, and outside this repository. Read their

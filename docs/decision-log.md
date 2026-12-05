@@ -35,8 +35,13 @@ remote PR or organization repository is created during this local deliverable.
 | D18 | Ordinary viewer routes could expose original DICOM without a separate export policy | Security tests and narrow route/metadata fix | Deny bare study/series/original-instance downloads; scoped metadata, frames and supported bulk retrieval remain viewing capabilities |
 | D19 | Technician fulfillment is distinct from clinical order/report authoring | Actual CARE permissions plus plugin workflow permission, role regression tests | Operational transitions require read + workflow authority; verification/communication retain core report-write authority |
 | D20 | A snapshot inventory changed during an overlapping synthetic upload | Rejected candidate retained; current-provider restore runbook/evidence | Inventory is authoritative only after owned writers stop and two stable archive polls; accepted restore preserved all 113 originals and tenant B |
+| D21 | User requested the official CARE UI design system | ADR 0008, pinned registry/token comparison, real CARE UI clinical/browser proofs | Reuse licensed host primitives and a separate generic React store-sharing patch; preserve clinical and rendering behavior |
+| D22 | The running synthetic hosts used fixed development signing defaults | Private-signing evidence, 16 focused checks, old-token rejection and fresh viewer access | Use persistent private per-tenant keys; revoke existing viewer grants during the one coordinated rotation; no clinical/password/storage migration |
+| D23 | User supplied `ohcnetwork/care_imaging` for the completed source | GitHub repository metadata verified empty, private and writable | Push verified source to `main` after the history/license audit; preserve the user's private visibility |
 
 Current rollout gates are in `docs/limitations.md`. Complete test outcomes are
 reported separately from source/configuration decisions. The old discovery
 findings remain visible; resolved gates are not rewritten as if they had passed
-at M0. No remote PR or organization repository has been created.
+at M0. Host changes remain separate local patch bundles; no host pull requests
+were created. The user-provided organization repository is a separate source
+handoff, not a production deployment.

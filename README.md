@@ -49,6 +49,11 @@ The maintained viewer uses upstream app/core/UI with supported custom packaging
 and a new CARE mode/extension. Its frozen installed graph excludes AI packages;
 upstream runtime source is unchanged. [Viewer evidence](docs/upstream-current-selection.md).
 
+The imaging screens use CARE UI's licensed host components, semantic theme and
+typography. The viewer uses matching dark chrome and self-hosted licensed fonts.
+The fourth generic frontend patch shares the official React store adapters needed
+by these components. [Design and sharing decision](docs/adr/0008-care-ui-and-react-sharing.md).
+
 | Review/evidence | Location |
 |---|---|
 | Exact host bases and generic core changes | [CARE patches](host-changes/care/README.md), [FE patches](host-changes/care_fe/README.md), their `series.json` files |
@@ -79,8 +84,9 @@ repository is archived. The maintained profile and guarded synthetic copy preser
 the original source objects and verified CARE receipts/links. No existing user
 clinical data or pre-existing imaging plugin was migrated.
 
-All work is local and reviewable. No organization repository, production deployment
-or external publication was created. Clinical rollout requires the remaining
-validation and operational decisions. New code is MIT; upstream artifacts retain
+The source and separate host patch bundles are reviewable independently of any
+clinical deployment. Publishing this repository does not deploy CARE or its
+archive/viewer components. Clinical rollout requires the remaining validation
+and operational decisions. New code is MIT; upstream artifacts retain
 their licenses and distribution obligations. The excluded radiology repositories
 are neither sources nor dependencies.

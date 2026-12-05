@@ -16,5 +16,7 @@ jobs:
         run: python3 -m unittest discover -s tests/discovery -v
       - name: Check local orchestration safety
         run: python3 -m unittest discover -s tests/operations -p 'test_integration_safety.py' -v
+      - name: Check private tenant signing-key lifecycle
+        run: python3 -m unittest discover -s tests/operations -p 'test_host_signing_keys.py' -v
   # Real Orthanc/OHIF proof runs locally using the commands in docs/runtime-proof.md.
   # It is deliberately not labelled green in CI until its browser/runtime is provisioned.
