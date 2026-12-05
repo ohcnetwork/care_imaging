@@ -38,7 +38,10 @@ for name, target in [("extension", "extensions"), ("mode", "modes")]:
             raise SystemExit(f"Refusing to replace another package at {destination}")
     # Copy new plugin sources: symlinks outside the workspace make pnpm's frozen
     # local-dependency verification resolve relative links from the wrong root.
-    shutil.copytree(config / name, destination, dirs_exist_ok=True)
+    shutil.copytree(
+        config / name, destination, dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("node_modules", "dist", "__pycache__"),
+    )
 shutil.copyfile(config / "pluginConfig.json", source / "platform/app/pluginConfig.json")
 root = json.loads((source / "package.json").read_text())
 # No test browser downloads or optional telemetry install scripts are needed to build.
