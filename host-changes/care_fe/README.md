@@ -69,3 +69,35 @@ with `npm run build:react -- --outDir
 untouched until the coordinated static promotion. Exact revisions and trees are
 recorded in `series.json`. Browser read-only verification remains a separate
 recorded check after the final runtime cutover.
+
+## Upstream source license
+
+The patches include source and context from `ohcnetwork/care_fe@ce84840af1d125808d0f202285c530648d00da0b`.
+Its exact MIT copyright and permission notice is preserved in
+[UPSTREAM-LICENSE](UPSTREAM-LICENSE). New repository code does not relicense that
+upstream source.
+
+## Shared React store hooks for CARE UI consumers
+
+Apply `0004-share-external-store-shims.patch` after the preceding three patches.
+The installed official `use-sync-external-store` dependency is exactly 1.7.0.
+Core now provides its `shim` and `shim/with-selector` entry points in the existing
+module-federation scope, with explicit subpath versions and root-package dedupe.
+A remote can consume those providers with `import:false`. This is a generic
+frontend extension contract; it adds no imaging dependency or clinical API.
+
+The need was demonstrated by a real browser failure: Base UI's store imported
+its official CommonJS shim, whose `require('react')` escaped the remote's ESM-only
+React sharing and invoked a second React runtime. Sharing the official shim
+providers uses the host's existing React 19 implementation without modifying
+React internals, upstream components, or the shim source. Missing host providers
+fail visibly instead of silently loading a fallback shim.
+
+After the separate host change, all 50 unit tests, TypeScript and changed-file
+ESLint checks passed; normal commit hooks passed. Two new regressions verify both
+shared entry points and the explicit version against package-lock.json. The
+exact resulting host tree is 84cff8c5c41f4acfd9b025bc822231c306610d7e at commit
+f8abdaa924c162a44d69cafdafa28ff7513d91ef. Independent application of all four
+patches from the frozen base reproduced that tree. Final production build and
+real-browser provider identity/interaction evidence are recorded separately in
+the CARE UI phase validation.
