@@ -78,3 +78,10 @@ unrelated report finalization when no validator applies.
 Native MIME validation is Linux-only and depends on libmagic. AWS SES delivery,
 new Docker builds, released-host compatibility, other third-party plugin
 combinations and production deployment were not validated by these tests.
+
+## Upstream source license
+
+The patches include source and context from `ohcnetwork/care@cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0`.
+Its exact MIT copyright and permission notice is preserved in
+[UPSTREAM-LICENSE](UPSTREAM-LICENSE). New repository code does not relicense that
+upstream source.

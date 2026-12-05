@@ -1,0 +1,203 @@
+{
+  "format_version": 1,
+  "timestamp_utc": "2026-12-05T09:17:00.251077+00:00",
+  "scope": "Internal audit for the authorized source push to the existing private repository; not clinical deployment or binary-distribution approval",
+  "authorized_target": {
+    "repository": "https://github.com/ohcnetwork/care_imaging",
+    "visibility": "private",
+    "visibility_basis": "verified by the coordinating agent; no visibility change requested",
+    "publication_performed_by_auditor": false
+  },
+  "audited_source_head_before_audit_commit": "4c5a2c296b8713ddf9a8abc8ed52d2c6272a5b33",
+  "refs": [
+    "refs/heads/m0-discovery 65bb4939a792be00bfe7a2655aada60c5a4593d3",
+    "refs/heads/m1-integrated-care 4c5a2c296b8713ddf9a8abc8ed52d2c6272a5b33"
+  ],
+  "shallow_repository": false,
+  "history": {
+    "reachable_commits": 36,
+    "reachable_objects": 703,
+    "reachable_blobs": 412,
+    "reachable_blob_bytes": 3734806,
+    "commit_and_tag_pattern_findings": 0,
+    "historical_artifact_like_paths": 0,
+    "historical_symlinks_or_submodules": 0
+  },
+  "publishable_worktree": {
+    "files_scanned": 328,
+    "tracked_ignored_files": 0,
+    "artifact_like_paths": 0,
+    "unexpected_binary_files": 0,
+    "reviewed_font_files": 2,
+    "symlinks": 0,
+    "snapshot_is_fresh": true,
+    "audit_files_are_included_as_worktree_additions": true
+  },
+  "independent_scanner": {
+    "version": "8.30.1",
+    "release": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
+    "archive_sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+    "binary_sha256": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+    "checksum_source": "upstream release checksums; no separate signature verification claimed",
+    "configuration": "upstream default rules; GITLEAKS_CONFIG and GITLEAKS_CONFIG_TOML unset; no repository override or baseline suppression",
+    "history_log_options": "--all --full-history",
+    "max_decode_depth": 20,
+    "max_archive_depth": 3,
+    "redaction_percent": 100,
+    "ignore_allow_comments": true,
+    "history_exit_code": 1,
+    "history_raw_findings": 1,
+    "working_tree_exit_code": 1,
+    "working_tree_raw_findings": 1,
+    "actionable_findings": 0,
+    "reviewed_false_positive": {
+      "rule": "generic-api-key",
+      "file": "docs/evidence/integrated-security-local.json",
+      "line": 231,
+      "introduced_at_commit": "03dcee7225924a015bdb0b8e4a89a69d39dd6b24",
+      "classification": "source-file SHA256 in historical engineering evidence",
+      "referenced_source": "tests/security/test_imaging_api.py",
+      "verified_against_source_bytes_at_commit": true
+    }
+  },
+  "known_generated_values": {
+    "private_source_files_examined": 304,
+    "in_memory_values_and_encodings": 233,
+    "encodings": [
+      "raw",
+      "URL",
+      "Base64",
+      "URL-safe Base64",
+      "hex"
+    ],
+    "private_signing_files_compared": 2,
+    "captured_pre_rotation_jwts_compared": 4,
+    "history_identifier_only_matches": 13,
+    "worktree_identifier_only_matches": 8,
+    "identifier_only_classification": "Fixed nonsecret S3 access identifiers also used as synthetic source labels; no associated authentication secret matched",
+    "password_token_or_private_key_matches": 0,
+    "values_or_value_hashes_recorded": false
+  },
+  "binary_source_exceptions": [
+    {
+      "path": "viewer/upstream-build/fonts/figtree-latin-wght-normal.woff2",
+      "sha256": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
+      "license": "OFL-1.1",
+      "unmodified_official_package": "@fontsource-variable/figtree@5.3.0",
+      "font_and_full_license_match_verified": true
+    },
+    {
+      "path": "viewer/upstream-build/fonts/geist-mono-latin-wght-normal.woff2",
+      "sha256": "684ad5b531f81d43c1e8c7038262d5db7cdc1f68006e04d6c7769efa8d33c8cc",
+      "license": "OFL-1.1",
+      "unmodified_official_package": "@fontsource-variable/geist-mono@5.3.0",
+      "font_and_full_license_match_verified": true
+    }
+  ],
+  "license_and_claim_review": {
+    "host_patch_licenses": [
+      {
+        "host": "care",
+        "frozen_source_commit": "cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0",
+        "path": "host-changes/care/UPSTREAM-LICENSE",
+        "source_license_sha256": "b4185b46e22c62a37566cd953336dc92a8b836f3d750a4cf0788e05b79260d7b",
+        "byte_exact": true
+      },
+      {
+        "host": "care_fe",
+        "frozen_source_commit": "ce84840af1d125808d0f202285c530648d00da0b",
+        "path": "host-changes/care_fe/UPSTREAM-LICENSE",
+        "source_license_sha256": "93665b1bc9f34a05fdebc235168df0a805178ba7860c78dc3fa6dabdfc24f26b",
+        "byte_exact": true
+      }
+    ],
+    "care_ui_components_byte_exact_to_frozen_mit_host": 24,
+    "care_ui_css_and_mit_notice_match_pinned_shadcn": true,
+    "font_package_integrity_and_ofl_verified": true,
+    "notices_preserve_upstream_licenses": true,
+    "historical_lab_signing_defaults_retained_but_no_longer_active": true,
+    "ci_runtime_artifact_upload_or_deployment_steps": false,
+    "private_cloud_preview_urls_identified": 0,
+    "claims_limited_to_tested_synthetic_scope": true,
+    "complete_container_codec_and_transitive_binary_distribution_review_cleared": false
+  },
+  "sensitivity_self_test": {
+    "generated_deleted_raw_and_base64_values_found_in_history": true,
+    "removed_values_not_in_current_tree": true,
+    "independent_scanner_detected_deleted_nonfunctional_github_shaped_fixture": true,
+    "secret_values_recorded": false,
+    "passed": true
+  },
+  "commands": [
+    "python docs/security/audit_publication.py --output artifacts/publication-audit/custom-report.json",
+    "env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML artifacts/publication-audit/bin/gitleaks git . --log-opts='--all --full-history' --ignore-gitleaks-allow --max-decode-depth 20 --max-archive-depth 3 --redact=100 --no-banner --no-color --report-format json --report-path artifacts/publication-audit/gitleaks-history.json",
+    "env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML artifacts/publication-audit/bin/gitleaks dir <fresh git-listed publishable snapshot> --ignore-gitleaks-allow --max-decode-depth 20 --max-archive-depth 3 --redact=100 --no-banner --no-color --report-format json --report-path artifacts/publication-audit/gitleaks-working.json",
+    "python scripts/apply_host_patches.py --host care --check",
+    "python scripts/apply_host_patches.py --host care_fe --check",
+    "/workspace/integration/care/.venv/bin/ruff check docs/security/audit_publication.py",
+    "python -m py_compile docs/security/audit_publication.py"
+  ],
+  "artifacts": [
+    {
+      "path": "artifacts/publication-audit/custom-report.json",
+      "sha256": "e4cd87dd4cb652f87a1776ab0898dac83af8a0c7789c41e350cfac51375e7fa8"
+    },
+    {
+      "path": "artifacts/publication-audit/custom-scan.log",
+      "sha256": "aa0b9de3967988480a277259096fd7ed83e111c150da3e95f5264a40d12bcaa6"
+    },
+    {
+      "path": "artifacts/publication-audit/gitleaks-history.json",
+      "sha256": "ce412714b04f67df5c3a1e5bea1b3874618bec95fbf2b5769ea16e660eae8c26"
+    },
+    {
+      "path": "artifacts/publication-audit/gitleaks-history.log",
+      "sha256": "74312b9324f9b16c0b4cc5accb0481e01a9c01e0c10bdc3d36ca1aef0657881e"
+    },
+    {
+      "path": "artifacts/publication-audit/gitleaks-working.json",
+      "sha256": "1f2d24b04cb6602672e4fd776eb175dcc7b286177801b32a247e2ddf3f4f108c"
+    },
+    {
+      "path": "artifacts/publication-audit/gitleaks-working.log",
+      "sha256": "32e09d50b67191c8acef549851ac1d9d04b3725b9de73278589ff650d81644e3"
+    },
+    {
+      "path": "artifacts/publication-audit/current-key-coverage.json",
+      "sha256": "fcc0532b4d9a3e2beec699c4da22ef53e69e0ea7a5c5fb638fc208b43a51cc2c"
+    },
+    {
+      "path": "artifacts/publication-audit/host-license-verification.json",
+      "sha256": "948455a8f48a185bf07ed7df2567f47a269cdaf54ec1db1fc34ea717f02ab496"
+    },
+    {
+      "path": "artifacts/publication-audit/care-ui-source-review.json",
+      "sha256": "790174ce8f73587db8c866441046fa05ac4aec6bf2edb646b5387f85f98dde32"
+    },
+    {
+      "path": "artifacts/publication-audit/self-test/result.json",
+      "sha256": "6315e7b324d75b63d4644d246ef6b004157493b2281b5e2ffbc43b74a615d4a0"
+    },
+    {
+      "path": "artifacts/publication-audit/self-test.log",
+      "sha256": "6315e7b324d75b63d4644d246ef6b004157493b2281b5e2ffbc43b74a615d4a0"
+    },
+    {
+      "path": "artifacts/design/careui-inspection/font-package-verification.json",
+      "sha256": "2d03ae2c7eaf10fff2240b0e6cbba21366002649037f267b0fa7bf240b42ec94"
+    }
+  ],
+  "auditor_script": {
+    "path": "docs/security/audit_publication.py",
+    "sha256": "17b3377c1e42682f85cde5d5e51c2339c3bf6a281adfc1713cac3f5216447d79"
+  },
+  "limits": [
+    "Ignored private runtime files are comparison inputs, not publishable content; unknown credentials outside that input set rely on independent scanner patterns.",
+    "Decoding/archive traversal is bounded; arbitrary clinical prose requires provenance review, not a universal automated PHI assurance.",
+    "Only two exact licensed font binaries are approved source assets; generated DICOM, recordings, database dumps, keys, dependency trees and application bundles remain excluded.",
+    "Clinical, production-isolation, operational and complete binary-distribution gates remain as documented in limitations.md.",
+    "This record covers the frozen source revision plus listed audit/license worktree additions; a final post-commit rescan is performed before handoff."
+  ],
+  "ready_for_authorized_private_source_push": true,
+  "secrets_tokens_private_keys_or_clinical_payloads_in_this_record": false
+}
