@@ -220,6 +220,11 @@ def main():
     parser.add_argument("--seed", type=Path, required=True)
     parser.add_argument("--issuer", default="E2E-SYNTHETIC-REQUIRES-REVIEW")
     parser.add_argument(
+        "--record-video",
+        action="store_true",
+        help="Record a paced real walkthrough after off-camera authentication",
+    )
+    parser.add_argument(
         "--inject-link-failure",
         action="store_true",
         help="Abort one real provenance-link network request to verify recovery without duplicate reports",
@@ -250,10 +255,9 @@ def main():
         }
         if executable:
             launch_options["executable_path"] = executable
+        if args.record_video:
+            launch_options["slow_mo"] = 100
         browser = playwright.chromium.launch(**launch_options)
-        context = browser.new_context(
-            viewport={"width": 1600, "height": 1100}, service_workers="block"
-        )
         external, page_errors, frame_responses, ingestions, link_faults = (
             [],
             [],
@@ -285,8 +289,28 @@ def main():
             else:
                 route.continue_()
 
+        recorder = None
+        if args.record_video:
+            from recording import WalkthroughRecording
+
+            recorder = WalkthroughRecording(args.output)
+            context = recorder.authenticated_context(
+                browser, base, seed, worklist, guard
+            )
+        else:
+            context = browser.new_context(
+                viewport={"width": 1600, "height": 1100}, service_workers="block"
+            )
         context.route("**/*", guard)
         page = context.new_page()
+        if recorder:
+            recorder.attach(page)
+        passed = False
+
+        def scene(title, seconds=2.5):
+            if recorder:
+                recorder.scene(page, title, seconds)
+
         console_errors = []
         expected_transport_console_errors = []
         page.on("pageerror", lambda error: page_errors.append(str(error)))
@@ -338,15 +362,22 @@ def main():
 
         page.on("response", response_observer)
         try:
-            page.goto(base + "/login", wait_until="domcontentloaded")
-            page.locator("#username").fill(seed["username"])
-            page.locator("#password").fill(seed["password"])
-            successful_response(
-                page,
-                "/api/v1/auth/login/",
-                lambda: page.get_by_role("button", name="Sign in", exact=True).click(),
-                expected=(200,),
-            )
+            if recorder:
+                page.goto(base + worklist)
+                expect(page.get_by_test_id("imaging-root")).to_be_visible(timeout=60000)
+                scene("CARE technician worklist", 3)
+            else:
+                page.goto(base + "/login", wait_until="domcontentloaded")
+                page.locator("#username").fill(seed["username"])
+                page.locator("#password").fill(seed["password"])
+                successful_response(
+                    page,
+                    "/api/v1/auth/login/",
+                    lambda: page.get_by_role(
+                        "button", name="Sign in", exact=True
+                    ).click(),
+                    expected=(200,),
+                )
             print("Verified real CARE login", flush=True)
             assert (
                 care_api(page, "/api/care_imaging/config/")["tenant"]["id"]
@@ -413,11 +444,14 @@ def main():
             framework = shared_react_evidence(page)
             row = page.get_by_test_id("order-row-" + seed["imaging_order_id"])
             expect(row).to_be_visible()
+            row.scroll_into_view_if_needed()
+            scene("A newly authorized clinical imaging order", 3)
             navigation = page.get_by_role(
                 "navigation", name="Imaging navigation", exact=True
             )
             navigation.get_by_role("tab", name="Radiologist", exact=True).click()
             page.wait_for_url(base + worklist + "/radiologist")
+            scene("Radiologist worklist")
             expect(
                 navigation.get_by_role("tab", name="Radiologist", exact=True)
             ).to_have_attribute("aria-selected", "true")
@@ -439,6 +473,7 @@ def main():
                 page.get_by_role("link", name="Open images and report", exact=True)
             ).to_be_visible(timeout=60000)
             page.locator("#app-loading").wait_for(state="hidden")
+            scene("Clinical service request linked to imaging", 3)
             page.screenshot(
                 path=str(args.output / "care-order-extension.png"), full_page=True
             )
@@ -449,7 +484,9 @@ def main():
                 page.get_by_test_id("order-select"),
                 label=re.compile(re.escape(seed["accession"])),
             )
+            scene("Select the authorized clinical order")
             page.get_by_test_id("upload-files").set_input_files(files)
+            scene("Sixteen generated DICOM files ready for import")
             page.get_by_test_id("upload-submit").click()
             expect(
                 page.get_by_role("button", name="Complete import", exact=True)
@@ -457,6 +494,7 @@ def main():
             assert len(ingestions) == len(files), (
                 "Not every UI upload returned a real receipt"
             )
+            scene("Archive receipts received; identity review required", 3)
             print(
                 "Uploaded sixteen generated DICOM instances through CARE UI", flush=True
             )
@@ -468,6 +506,8 @@ def main():
                 page.goto(base + worklist + "/reconciliation")
                 for case_id in cases:
                     card = page.get_by_test_id("reconciliation-case-" + case_id)
+                    card.scroll_into_view_if_needed()
+                    scene("Review patient identity and accession", 3)
                     select_care_option(
                         page,
                         card.get_by_test_id("reconciliation-order"),
@@ -476,6 +516,7 @@ def main():
                     card.get_by_test_id("reconciliation-reason").fill(
                         "Generated fixture identity, issuer and accession verified against the synthetic CARE order"
                     )
+                    scene("Document the verified clinical match")
                     successful_response(
                         page,
                         f"/reconciliation/{case_id}/resolve/",
@@ -495,6 +536,7 @@ def main():
                 ).click(),
             )
             print("Verified reconciliation and acquisition completeness", flush=True)
+            scene("Acquisition completeness reviewed", 3)
             issued_session = successful_response(
                 page,
                 f"/studies/{study_id}/viewer-sessions/",
@@ -504,6 +546,7 @@ def main():
             expect(viewer).to_be_visible(timeout=30000)
             iframe = viewer.element_handle().content_frame()
             rendered_canvas(iframe)
+            scene("Real CT pixels rendered inside CARE")
             design = viewer_design_evidence(iframe)
             assert len(viewer_fonts) >= 2 and all(
                 item["status"] == 200 for item in viewer_fonts
@@ -557,6 +600,7 @@ def main():
                 expect(
                     manage.get_by_label("Transition reason", exact=True)
                 ).to_have_value("")
+                scene("Fulfillment status: " + status)
             manage.get_by_label("Transition reason", exact=True).fill(
                 "All generated image geometry and acquisition completeness reviewed for synthetic QC"
             )
@@ -570,6 +614,7 @@ def main():
             expect(manage.get_by_label("Transition reason", exact=True)).to_have_value(
                 ""
             )
+            scene("Technician quality control approved", 3)
             select_care_option(
                 page, manage.get_by_label("Next status"), label="reporting"
             )
@@ -583,6 +628,29 @@ def main():
                     "button", name="Update status", exact=True
                 ).click(),
             )
+            scene("Hand off the QC-reviewed study for reporting", 3)
+            if recorder:
+                page.goto(base + worklist + "/studies/" + study_id)
+                second_session = successful_response(
+                    page,
+                    f"/studies/{study_id}/viewer-sessions/",
+                    lambda: page.get_by_test_id("launch-viewer").click(),
+                )
+                page.get_by_test_id("viewer-frame").scroll_into_view_if_needed()
+                second_frame = (
+                    page.get_by_test_id("viewer-frame").element_handle().content_frame()
+                )
+                rendered_canvas(second_frame)
+                recorder.show_mpr(page, second_frame)
+                successful_response(
+                    page,
+                    f"/viewer-sessions/{second_session['id']}/revoke/",
+                    lambda: page.get_by_role(
+                        "button", name="End session", exact=True
+                    ).click(),
+                    expected=(204,),
+                )
+                expect(page.get_by_test_id("viewer-frame")).to_have_count(0)
             page.goto(base + worklist + f"/orders/{seed['imaging_order_id']}/report")
             if page.get_by_label("Study for interpretation", exact=True).count():
                 select_care_option(
@@ -592,6 +660,7 @@ def main():
                 )
             conclusion = "Synthetic phantom reviewed. This generated study has no clinical interpretation."
             page.get_by_label("Conclusion", exact=True).fill(conclusion)
+            scene("Write the synthetic report conclusion", 3)
             draft = successful_response(
                 page,
                 "/diagnostic_report/",
@@ -600,6 +669,7 @@ def main():
                 ).click(),
             )
             report_id = draft["id"]
+            scene("Draft saved in the core CARE report workflow", 3)
             if args.inject_link_failure:
                 retry = page.get_by_role("button", name="Retry study link", exact=True)
                 expect(retry).to_be_visible()
@@ -623,6 +693,7 @@ def main():
             page.get_by_role("button", name="Finalize report", exact=True).click()
             final_confirmation = page.get_by_role("alertdialog")
             expect(final_confirmation).to_be_visible()
+            scene("Confirm report finalization", 3)
             final = successful_response(
                 page,
                 f"/diagnostic_report/{report_id}/",
@@ -638,6 +709,7 @@ def main():
             expect(
                 page.get_by_role("button", name="Amend report", exact=True)
             ).to_be_enabled()
+            scene("Final report content is locked", 3)
             page.locator("#app-loading").wait_for(state="hidden")
             page.screenshot(
                 path=str(args.output / "care-final-report.png"), full_page=True
@@ -654,6 +726,7 @@ def main():
             amendment_dialog.get_by_label("Amendment reason", exact=True).fill(
                 "Correct generated transcription for versioning verification"
             )
+            scene("Create an auditable report amendment", 3)
             amendment = successful_response(
                 page,
                 f"/diagnostic_report/{report_id}/amend/",
@@ -666,6 +739,7 @@ def main():
             page.get_by_label("Conclusion", exact=True).fill(
                 conclusion + " Amendment recorded."
             )
+            scene("Amend the new report version", 3)
             saved_amendment = successful_response(
                 page,
                 f"/diagnostic_report/{amendment['id']}/",
@@ -701,6 +775,7 @@ def main():
             assert (
                 original["status"] == "final" and original["conclusion"] == conclusion
             )
+            scene("Amendment saved; the original final report remains unchanged", 4)
             page.locator("#app-loading").wait_for(state="hidden")
             page.screenshot(
                 path=str(args.output / "care-amendment.png"), full_page=True
@@ -739,6 +814,8 @@ def main():
                 "browser_console_errors": console_errors,
                 "expected_injected_transport_console_errors": expected_transport_console_errors,
                 "injected_provenance_link_network_failures": len(link_faults),
+                "video_recorded": bool(recorder),
+                "video_mpr": recorder.mpr if recorder else None,
                 "screenshots": {
                     path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                     for path in args.output.glob("*.png")
@@ -749,6 +826,7 @@ def main():
                 json.dumps(report, indent=2) + "\n"
             )
             print(json.dumps(report, indent=2))
+            passed = True
         except Exception:
             page.screenshot(path=str(args.output / "failure.png"), full_page=True)
             (args.output / "failure-page.txt").write_text(
@@ -766,7 +844,12 @@ def main():
             )
             raise
         finally:
-            browser.close()
+            try:
+                context.close()
+                if recorder:
+                    recorder.finish(passed=passed)
+            finally:
+                browser.close()
 
 
 if __name__ == "__main__":
