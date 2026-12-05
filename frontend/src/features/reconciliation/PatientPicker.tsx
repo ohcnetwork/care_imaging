@@ -1,3 +1,5 @@
+import { Label } from "../../components/ui/label";
+import { SelectField } from "../../components/SelectField";
 import { useScopedImagingMutation as useMutation } from "../../context";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -120,10 +122,10 @@ export function PatientPicker({
   }
   return (
     <div className="ci-patient-picker">
-      <label>
+      <Label className="ci-form-label">
         {t("Patient identifier type")}
-        <select
-          className="ci-select"
+        <SelectField
+          className="w-full"
           data-testid="reconciliation-patient-identifier-type"
           value={effectiveConfig}
           disabled={
@@ -132,19 +134,20 @@ export function PatientPicker({
             verify.isPending ||
             search.isPending
           }
-          onChange={(e) => {
-            setConfigId(e.target.value);
+          onValueChange={(value) => {
+            setConfigId(value);
             reset();
           }}
+          aria-label={t("Patient identifier type")}
         >
           {configs.map((c) => (
             <option key={c.id} value={c.id}>
               {c.config.display}
             </option>
           ))}
-        </select>
-      </label>
-      <label>
+        </SelectField>
+      </Label>
+      <Label className="ci-form-label">
         {t("Patient identifier")}
         <Input
           data-testid="reconciliation-patient-identifier"
@@ -156,7 +159,7 @@ export function PatientPicker({
           }}
           placeholder={t("Enter the identifier shown on the patient record")}
         />
-      </label>
+      </Label>
       <Button
         type="button"
         size="sm"
@@ -217,7 +220,7 @@ export function PatientPicker({
         ))}
       {pending && (
         <div className="ci-callout">
-          <label>
+          <Label className="ci-form-label">
             {t("Year of birth for {{name}}", { name: pending.name })}
             <Input
               data-testid="reconciliation-patient-birth-year"
@@ -228,7 +231,7 @@ export function PatientPicker({
                 if (/^\d{0,4}$/.test(e.target.value)) setYear(e.target.value);
               }}
             />
-          </label>
+          </Label>
           <Button
             type="button"
             size="sm"

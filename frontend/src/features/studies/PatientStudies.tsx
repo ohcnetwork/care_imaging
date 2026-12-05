@@ -1,3 +1,6 @@
+import { buttonVariants } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import { SubsectionTitle } from "../../components/ui/typography";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { useImaging, useImagingQuery, ImagingProvider } from "../../context";
@@ -63,7 +66,9 @@ export function PatientImagingHistory({
             <article className="ci-study-card" key={study.id}>
               <div className="ci-modality">{study.modality}</div>
               <div className="ci-study-identity">
-                <h3>{study.description || t("Imaging study")}</h3>
+                <SubsectionTitle>
+                  {study.description || t("Imaging study")}
+                </SubsectionTitle>
                 <DateTime value={study.acquisition_date || study.created_at} />
                 <p>
                   {study.instance_count} {t("instances")} ·{" "}
@@ -73,7 +78,10 @@ export function PatientImagingHistory({
               <Status value={study.availability} />
               <PathLink
                 to={`/facility/${study.facility.id}/imaging/studies/${study.id}`}
-                className="ci-open-study"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "ci-open-study",
+                )}
               >
                 {t("Open study")}
                 <ArrowRight size={16} />

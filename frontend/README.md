@@ -64,3 +64,20 @@ The existing PatientHomeActions slot links to a real patient imaging history
 route. The `care_imaging_fe.studies` encounter widget explicitly opts into patient
 history and can be placed using CARE workspace configuration; all study queries
 still pass through the backend permission checks.
+
+The actual CARE plugin now composes the licensed host CARE UI implementation:
+line tabs, Frame worklists, Card surfaces, Select/FilterSelect, fields and labels,
+InputGroup, Dialog/AlertDialog, typography and empty/error states. The remote
+inherits host Figtree, Geist Mono and semantic light/dark/accessibility tokens.
+It adds no global preflight, font bundle or separate imaging theme. The official
+CARE UI site is the design reference; its documentation website is not copied.
+`ui-sources.lock.json` records the exact licensed CARE host source and hashes;
+`npm run verify:ui` checks them without needing a host checkout.
+
+The Base UI store controls require the generic core federation providers in
+`host-changes/care_fe/0004-share-external-store-shims.patch`. Both official
+`use-sync-external-store` 1.7.0 shim entry points are exported by the pinned host
+and consumed by the remote with `import:false`. This prevents CommonJS store
+consumers from loading another React runtime. No React internals or upstream
+component sources are patched; the real CARE browser journeys verify this
+shared-runtime contract. The final host commit/tree is in the patch series file.

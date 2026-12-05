@@ -1,3 +1,5 @@
+import { SubsectionTitle } from "../../components/ui/typography";
+import { Card } from "../../components/ui/card";
 import { useImaging, useImagingQuery } from "../../context";
 import { segment } from "../../api/client";
 import type { Device, Health, Page } from "../../api/types";
@@ -23,20 +25,26 @@ export function Administration({ facilityId }: { facilityId: string }) {
         description="Tenant archive health, trusted routing identity, and registered equipment."
       />
       <div className="ci-admin-grid">
-        <section className="ci-panel ci-panel-pad">
-          <h3>
+        <Card className="ci-panel ci-panel-pad">
+          <SubsectionTitle>
             <HardDrive size={19} />
             {t("Archive status")}
-          </h3>
+          </SubsectionTitle>
           {health.isLoading ? (
             <Loading />
           ) : health.error ? (
             <ErrorState error={health.error} />
           ) : (
             <dl className="ci-record">
-              <dt>{t("Health")}</dt>
+              <dt>{t("Connection")}</dt>
               <dd>
-                <Status value={health.data?.status ?? "unknown"} />
+                <Status
+                  value={
+                    health.data?.status === "healthy"
+                      ? "connected"
+                      : (health.data?.status ?? "unknown")
+                  }
+                />
               </dd>
               <dt>{t("Tenant")}</dt>
               <dd>{config?.tenant.name}</dd>
@@ -48,27 +56,23 @@ export function Administration({ facilityId }: { facilityId: string }) {
           )}
           <p className="ci-fineprint">
             <ShieldCheck size={14} />
-            {t(
-              "Archive endpoints, credentials, and administration routes stay private.",
-            )}
+            {t("Storage capacity is checked separately.")}
           </p>
-        </section>
-        <section className="ci-panel ci-panel-pad">
-          <h3>
+        </Card>
+        <Card className="ci-panel ci-panel-pad">
+          <SubsectionTitle>
             <Network size={19} />
             {t("Facility connectivity")}
-          </h3>
+          </SubsectionTitle>
           <p className="ci-muted">
-            {t(
-              "Manual DICOM import is available. Automated modality worklists, C-STORE, MPPS, and edge transfer are not enabled in this deployment.",
-            )}
+            {t("Device connections require facility setup and validation.")}
           </p>
           <div className="ci-callout">
             {t("No device protocol conformance is claimed by this workspace.")}
           </div>
-        </section>
+        </Card>
       </div>
-      <section className="ci-panel ci-panel-pad">
+      <Card className="ci-panel ci-panel-pad">
         <Heading
           title="Device registry"
           description="Equipment records visible through your CARE facility permissions."
@@ -94,7 +98,7 @@ export function Administration({ facilityId }: { facilityId: string }) {
             ))}
           </div>
         )}
-      </section>
+      </Card>
     </>
   );
 }

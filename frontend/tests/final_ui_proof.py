@@ -21,6 +21,7 @@ from integrated_workflow import care_api, rendered_canvas  # noqa: E402
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prefix', default='care-final', help='Distinct evidence filename prefix')
     parser.add_argument('--null-request-id', required=True, help='Existing synthetic encounterless ServiceRequest UUID')
     args=parser.parse_args()
     seed = json.loads((ROOT / 'artifacts/integration/seed-a.json').read_text())
@@ -53,7 +54,7 @@ def main():
             result['checks'].append({'name':name,'url':page.url})
             print(name, flush=True)
         def capture(name):
-            path=output/name;page.screenshot(path=str(path),full_page=True)
+            path=output/name.replace("care-final", args.prefix, 1);page.screenshot(path=str(path),full_page=True,animations="disabled")
             result['screenshots'].append(str(path.relative_to(ROOT)))
         try:
             page.goto(base+'/login')
@@ -71,7 +72,26 @@ def main():
             expect(page.get_by_test_id('order-row-'+order_id)).to_be_visible(timeout=30000)
             search=page.get_by_role('textbox',name='Search imaging orders');search.focus();page.keyboard.press('Tab')
             expect(page.get_by_role('button',name='Search',exact=True)).to_be_focused()
+            manage=page.get_by_test_id('order-row-'+order_id).get_by_role('button',name='Manage',exact=True)
+            assert manage.evaluate('''element => {
+              const cell=element.closest('td').getBoundingClientRect();
+              const table=element.closest('[data-slot=table-container]').getBoundingClientRect();
+              const button=element.getBoundingClientRect();
+              return cell.right<=table.right+1 && button.left>=table.left && button.right<=table.right;
+            }'''), 'Clinical actions must remain within the visible table edge'
             check('technician worklist and keyboard search');capture('care-final-worklist.png')
+            page.get_by_role('button',name='All statuses',exact=True).click()
+            expect(page.get_by_role('menuitemradio',name='All',exact=True)).to_be_visible()
+            capture('care-final-status-menu.png')
+            page.keyboard.press('Escape')
+            row=page.get_by_test_id('order-row-'+order_id)
+            row.get_by_role('button',name='Manage',exact=True).click()
+            dialog=page.get_by_role('dialog',name='Manage imaging order')
+            expect(dialog).to_be_visible();expect(dialog.get_by_role('combobox',name='Next status',exact=True)).to_be_visible()
+            capture('care-final-order-dialog.png')
+            dialog.get_by_role('button',name='Close',exact=True).last.click()
+            expect(dialog).to_be_hidden()
+
             page.set_viewport_size({'width':390,'height':844})
             expect(page.get_by_role('navigation',name='Imaging navigation')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth'), 'Mobile document overflow'
@@ -132,10 +152,10 @@ def main():
             result.update(outcome='passed',page_errors=errors,external_requests=external)
         except Exception as error:
             result.update(outcome='failed',failure=str(error),page_errors=errors,external_requests=external)
-            page.screenshot(path=str(output/'care-final-failure.png'),full_page=True)
+            page.screenshot(path=str(output/f'{args.prefix}-failure.png'),full_page=True)
             raise
         finally:
-            (output/'care-final-ui-proof.json').write_text(json.dumps(result,indent=2)+'\n')
+            (output/f'{args.prefix}-ui-proof.json').write_text(json.dumps(result,indent=2)+'\n')
             browser.close()
     print(json.dumps(result,indent=2))
 

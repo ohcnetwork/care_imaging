@@ -1,4 +1,13 @@
-import { useLocation } from "@tanstack/react-router";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "./components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
+import { CareUIPageTitle, Muted } from "./components/ui/typography";
+import { Badge } from "./components/ui/badge";
+import { Link, useLocation } from "@tanstack/react-router";
 import {
   Activity,
   ClipboardCheck,
@@ -54,75 +63,74 @@ export function ImagingApp({
     },
     { path: `${base}/admin`, label: "Operations", icon: Settings2 },
   ];
+  const activeTab =
+    page === "report"
+      ? `${base}/radiologist`
+      : page === "study" || page === "patient"
+        ? `${base}/studies`
+        : (tabs.find(
+            ({ path }) => path !== base && location.pathname.startsWith(path),
+          )?.path ?? base);
   return (
     <main className="ci-root" data-testid="imaging-root">
       <header className="ci-header">
-        <div className="ci-header-identity">
-          <span className="ci-brand-icon">
-            <ScanLine size={25} />
-          </span>
-          <div>
-            <div className="ci-eyebrow">{t("CARE clinical workspace")}</div>
-            <h1>{t("Imaging")}</h1>
-          </div>
-        </div>
-        <div className="ci-context">
-          <span className="ci-context-dot" />
-          <span>
+        <div>
+          <CareUIPageTitle>{t("Imaging")}</CareUIPageTitle>
+          <Muted className="mt-1">
             {config?.facilities.find((f) => f.id === facilityId)?.name ??
               t("Facility imaging")}
-          </span>
-          <span className="ci-context-separator" />
-          <span>{config?.tenant.name ?? t("Resolving tenant…")}</span>
+          </Muted>
         </div>
+        <Badge variant="secondary">
+          {config?.tenant.name ?? t("Resolving tenant…")}
+        </Badge>
       </header>
-      <nav className="ci-tabs" aria-label={t("Imaging navigation")}>
-        {tabs.map(({ path, label, icon: Icon }) => {
-          const active =
-            path === base
-              ? location.pathname === base
-              : location.pathname.startsWith(path);
-          return (
-            <PathLink
-              key={path}
-              to={path}
-              className={active ? "ci-tab ci-tab-active" : "ci-tab"}
-            >
-              <Icon size={17} />
-              {t(label)}
-            </PathLink>
-          );
-        })}
-      </nav>
-      <div className="ci-content">
-        {page === "technician" && <Worklist facilityId={facilityId} />}
-        {page === "radiologist" && (
-          <Worklist facilityId={facilityId} radiologist />
-        )}
-        {page === "studies" && <Studies facilityId={facilityId} />}
-        {page === "study" && studyId && (
-          <StudyDetail facilityId={facilityId} studyId={studyId} />
-        )}
-        {page === "patient" && patientId && (
-          <>
-            <Heading
-              title="Patient imaging history"
-              description="Authorized acquired studies across encounters, with clinical reports available through their linked orders."
-            />
-            <PatientImagingHistory
-              patientId={patientId}
-              facilityId={facilityId}
-            />
-          </>
-        )}
-        {page === "report" && orderId && (
-          <ReportWorkspace facilityId={facilityId} orderId={orderId} />
-        )}
-        {page === "reconciliation" && (
-          <Reconciliation facilityId={facilityId} />
-        )}
-        {page === "admin" && <Administration facilityId={facilityId} />}
-      </div>
+      <Tabs value={activeTab} activationMode="manual">
+        <nav
+          className="min-w-0 max-w-full overflow-x-auto"
+          aria-label={t("Imaging navigation")}
+        >
+          <TabsList variant="line" className="px-4 md:px-6">
+            {tabs.map(({ path, label, icon: Icon }) => (
+              <TabsTrigger value={path} key={path} asChild>
+                <Link to={path}>
+                  <Icon />
+                  {t(label)}
+                </Link>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </nav>
+        <TabsContent value={activeTab} className="ci-content">
+          {page === "technician" && <Worklist facilityId={facilityId} />}
+          {page === "radiologist" && (
+            <Worklist facilityId={facilityId} radiologist />
+          )}
+          {page === "studies" && <Studies facilityId={facilityId} />}
+          {page === "study" && studyId && (
+            <StudyDetail facilityId={facilityId} studyId={studyId} />
+          )}
+          {page === "patient" && patientId && (
+            <>
+              <Heading
+                title="Patient imaging history"
+                description="Authorized acquired studies across encounters, with clinical reports available through their linked orders."
+              />
+              <PatientImagingHistory
+                patientId={patientId}
+                facilityId={facilityId}
+              />
+            </>
+          )}
+          {page === "report" && orderId && (
+            <ReportWorkspace facilityId={facilityId} orderId={orderId} />
+          )}
+          {page === "reconciliation" && (
+            <Reconciliation facilityId={facilityId} />
+          )}
+          {page === "admin" && <Administration facilityId={facilityId} />}
+        </TabsContent>
+      </Tabs>
       <footer className="ci-footer">
         <span>
           <Activity size={13} />
@@ -150,11 +158,17 @@ export function ImagingLanding() {
             <PathLink
               key={f.id}
               to={`/facility/${f.id}/imaging`}
-              className="ci-panel ci-panel-pad"
+              className="block no-underline"
             >
-              <ScanLine />
-              <h3>{f.name}</h3>
-              <p>{t("Open imaging workspace")}</p>
+              <Card size="sm">
+                <CardHeader>
+                  <ScanLine className="size-5" />
+                  <CardTitle>{f.name}</CardTitle>
+                  <CardDescription>
+                    {t("Open imaging workspace")}
+                  </CardDescription>
+                </CardHeader>
+              </Card>
             </PathLink>
           ))}
         </div>

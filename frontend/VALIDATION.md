@@ -108,3 +108,43 @@ errors or external requests occurred. The result and log are
 `artifacts/frontend/final-ui-proof.log`; the earlier failed attempts remain.
 The optional configurable encounter widget was not enabled through a newly edited
 workspace, so workspace-configuration behavior remains unverified.
+
+CARE UI alignment phase (2026-12-05) uses the real plugin and the official design
+reference at https://careui.ohc.network/#get-started. All 24 UI component/helper
+files in ui-sources.lock.json are exact licensed pinned CARE host copies;
+`npm run verify:ui` checks their hashes. The remote reuses host fonts and themes,
+adds the matching semantic aliases/state variants, and removes its separate
+masthead and table/control typography overrides. Actual CARE UI Tabs, Frame,
+Card, Select/FilterSelect, Label/FieldSet, InputGroup, Dialog/AlertDialog and
+empty/error/typography primitives replace the corresponding custom surfaces.
+
+The first real-browser attempt found a genuine second-React dispatcher failure
+through the official CommonJS external-store shim. The prior working remote was
+restored while the generic host-sharing fix was implemented as a fourth separate
+core frontend patch. Host commit f8abdaa924c162a44d69cafdafa28ff7513d91ef, tree
+84cff8c5c41f4acfd9b025bc822231c306610d7e, exports both official 1.7.0 shim subpaths;
+the remote consumes them with import:false. All 50 host unit tests, TypeScript,
+ESLint and independent four-patch tree reproduction passed. The remote build
+guard follows its actual manifest artifact and rejects a locally bundled CJS
+shim, in addition to checking federation references and distributed notices.
+Historical benchmark and earlier UI evidence remain scoped to their dated
+builds; final functional/capture evidence for this phase is recorded separately.
+
+Final CARE UI browser gates passed on the shared-shim build: actual ordered
+workflow (81.496s), patient-only unordered import (25.897s), Staff arrival with
+clinical controls read-only, service-worker-allowed cache exclusion, and real
+CT/MPR rendering, frame hashes, measurement and navigation. The browser confirmed
+that the shared shim exports the same public useSyncExternalStore hook as CARE's
+React provider. There were no page, console or external-request errors. The
+sanitized aggregate is docs/evidence/careui-workflow-local.json. MPR verification
+explicitly used --skip-expiry; earlier expiry evidence retains its original scope.
+
+The final layout-only correction keeps the Actions header/cells visible at the
+right table edge. Source/type/lint/6 tests/build guards passed again, followed by
+all 10 read-only presentation checks plus an actual button/table bounds assertion.
+Six real screenshots were saved and visually inspected under ignored
+artifacts/integration/careui-final-*: worklist, mobile, report, MPR, status menu,
+and Manage order dialog. The presentation context uses Asia/Kolkata and no
+clinical records were mutated. Final remoteEntry SHA256 is
+3d45a64fe5a46ed29356d5d3ba89b75c66dd95ce0c659586ba9afb1c35cc5122.
+These checks are separate from a comprehensive accessibility or clinical review.

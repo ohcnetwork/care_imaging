@@ -1,3 +1,8 @@
+import { buttonVariants } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import { SubsectionTitle } from "../../components/ui/typography";
+import { Label } from "../../components/ui/label";
+import { Card } from "../../components/ui/card";
 import { useScopedImagingMutation as useMutation } from "../../context";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,7 +51,7 @@ export function Studies({ facilityId }: { facilityId: string }) {
         title="Study library"
         description="Acquired imaging studies and archive availability, linked to the authorized clinical record."
       />
-      <section className="ci-panel">
+      <Card className="ci-panel">
         <form
           className="ci-toolbar"
           onSubmit={(e) => {
@@ -83,7 +88,7 @@ export function Studies({ facilityId }: { facilityId: string }) {
               <article className="ci-study-card" key={study.id}>
                 <div className="ci-modality">{study.modality || "OT"}</div>
                 <div className="ci-study-identity">
-                  <h3>{study.patient.name}</h3>
+                  <SubsectionTitle>{study.patient.name}</SubsectionTitle>
                   <p>{study.description || t("Imaging study")}</p>
                   <div className="ci-muted ci-mono">
                     {study.accession || study.study_uid}
@@ -104,7 +109,10 @@ export function Studies({ facilityId }: { facilityId: string }) {
                   />
                 </div>
                 <PathLink
-                  className="ci-open-study"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "ci-open-study",
+                  )}
                   data-testid={`study-link-${study.id}`}
                   to={`/facility/${facilityId}/imaging/studies/${study.id}`}
                 >
@@ -140,7 +148,7 @@ export function Studies({ facilityId }: { facilityId: string }) {
             </div>
           </div>
         )}
-      </section>
+      </Card>
       <p className="ci-fineprint">
         <ShieldCheck size={14} />
         {t(
@@ -251,7 +259,9 @@ export function Viewer({
       ) : (
         <div className="ci-viewer-launch">
           <FileImage size={43} />
-          <h3>{t("Images stay within your care context")}</h3>
+          <SubsectionTitle>
+            {t("Images stay within your care context")}
+          </SubsectionTitle>
           <p>
             {t(
               "Launch OHIF after CARE authorizes this study. Archive credentials are never sent to the browser.",
@@ -347,7 +357,9 @@ export function StudyDetail({
         <Viewer studyId={studyId} />
       ) : (
         <div className="ci-callout">
-          <h3>{t("Images are not yet available for clinical viewing")}</h3>
+          <SubsectionTitle>
+            {t("Images are not yet available for clinical viewing")}
+          </SubsectionTitle>
           <p>
             {t(
               "Receipt, acquisition completeness, matching, and QC are separate checks. Review the import before making the study available.",
@@ -355,7 +367,7 @@ export function StudyDetail({
           </p>
         </div>
       )}
-      <section className="ci-panel ci-panel-pad">
+      <Card className="ci-panel ci-panel-pad">
         <Heading
           title="Study record"
           description="Archive identifiers and managed clinical links."
@@ -402,14 +414,14 @@ export function StudyDetail({
               action.mutate({ path: "finalize", body: { reason } });
             }}
           >
-            <label>
+            <Label className="ci-form-label">
               {t("Completeness review reason")}
               <Input
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
-            </label>
+            </Label>
             <Button size="sm" type="submit" disabled={action.isPending}>
               {t("Confirm acquisition complete")}
             </Button>
@@ -419,7 +431,7 @@ export function StudyDetail({
         <p role="status" className="ci-success">
           {message}
         </p>
-      </section>
+      </Card>
       <RetentionPanel study={data} />
     </>
   );
@@ -448,7 +460,7 @@ function RetentionPanel({ study }: { study: Study }) {
   });
   if (!permitted) return null;
   return (
-    <section className="ci-panel ci-panel-pad">
+    <Card className="ci-panel ci-panel-pad">
       <Heading
         title="Retention and visibility"
         description="Non-destructive study visibility and audited legal holds. No purge action is enabled."
@@ -460,7 +472,7 @@ function RetentionPanel({ study }: { study: Study }) {
             : "No active legal hold is recorded.",
         )}
       </p>
-      <label>
+      <Label className="ci-form-label">
         {t("Retention action reason")}
         <Input
           value={reason}
@@ -468,7 +480,7 @@ function RetentionPanel({ study }: { study: Study }) {
           required
           maxLength={1000}
         />
-      </label>
+      </Label>
       <div className="ci-row-actions" style={{ marginTop: 14 }}>
         {study.availability === "available" && (
           <Button
@@ -523,6 +535,6 @@ function RetentionPanel({ study }: { study: Study }) {
       <p className="ci-success" role="status">
         {message}
       </p>
-    </section>
+    </Card>
   );
 }

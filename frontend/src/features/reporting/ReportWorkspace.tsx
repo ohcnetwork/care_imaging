@@ -1,3 +1,23 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "../../components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from "../../components/ui/alert-dialog";
+import { SubsectionTitle } from "../../components/ui/typography";
+import { Label } from "../../components/ui/label";
+import { Card } from "../../components/ui/card";
+import { SelectField } from "../../components/SelectField";
 import { useScopedImagingMutation as useMutation } from "../../context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,6 +87,8 @@ function ReportEditor({
   const [dirty, setDirty] = useState(false);
   const [reason, setReason] = useState("");
   const [amendOpen, setAmendOpen] = useState(false);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [pendingVersion, setPendingVersion] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [pendingLink, setPendingLink] = useState<{
     report: Report;
@@ -136,6 +158,7 @@ function ReportEditor({
   function acceptSavedContent(saved: Report) {
     // Retain the real core ID even if the subsequent provenance request fails.
     setActiveId(saved.id);
+    setFinalizeOpen(false);
     setDirty(false);
     setConclusion(saved.conclusion ?? "");
     cache.setQueryData(
@@ -264,21 +287,21 @@ function ReportEditor({
       <div className="ci-report-layout">
         <div className="ci-report-images">
           <div className="ci-report-subhead">
-            <h3>{t("Linked images")}</h3>
+            <SubsectionTitle>{t("Linked images")}</SubsectionTitle>
             {available.length > 1 && (
-              <select
+              <SelectField
                 aria-label={t("Study for interpretation")}
-                className="ci-select"
+                className="w-full"
                 value={studyId}
                 disabled={!!pendingLink || save.isPending || amend.isPending}
-                onChange={(e) => setStudyId(e.target.value)}
+                onValueChange={(value) => setStudyId(value)}
               >
                 {available.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.modality} · {s.instance_count} {t("instances")}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             )}
           </div>
           {studyId ? (
@@ -290,15 +313,16 @@ function ReportEditor({
             />
           )}
         </div>
-        <section
+        <Card
           className="ci-panel ci-report-editor"
+          role="region"
           aria-label={t("Report workspace")}
         >
           <div className="ci-report-subhead">
-            <h3>
+            <SubsectionTitle>
               <FileCheck2 size={18} />
               {t("Clinical report")}
-            </h3>
+            </SubsectionTitle>
             {report.data && <Status value={report.data.status} />}
           </div>
           <p className="ci-muted">
@@ -310,21 +334,16 @@ function ReportEditor({
             </p>
           )}
           {versions.length > 0 && (
-            <label>
+            <Label className="ci-form-label">
               {t("Report version")}
-              <select
-                className="ci-select"
+              <SelectField
+                className="w-full"
                 aria-label={t("Report version")}
                 value={activeId}
                 disabled={!!pendingLink || save.isPending || amend.isPending}
-                onChange={(e) => {
-                  if (
-                    !dirty ||
-                    window.confirm(t("Discard unsaved report changes?"))
-                  ) {
-                    setDirty(false);
-                    setActiveId(e.target.value);
-                  }
+                onValueChange={(value) => {
+                  if (dirty) setPendingVersion(value);
+                  else setActiveId(value);
                 }}
               >
                 {versions.map((r) => (
@@ -332,8 +351,8 @@ function ReportEditor({
                     {t("Revision")} {r.revision ?? 1} · {t(r.status)}
                   </option>
                 ))}
-              </select>
-            </label>
+              </SelectField>
+            </Label>
           )}
           {report.isLoading && activeId ? (
             <Loading />
@@ -352,7 +371,7 @@ function ReportEditor({
                   <p>{report.data.amendment_reason}</p>
                 </div>
               )}
-              <label>
+              <Label className="ci-form-label">
                 {t("Conclusion")}
                 <Textarea
                   aria-label={t("Conclusion")}
@@ -372,7 +391,7 @@ function ReportEditor({
                   }
                   required
                 />
-              </label>
+              </Label>
               <p className="ci-fineprint">
                 {t(
                   "Plain text conclusion. Structured observations remain in the existing CARE report workflow.",
@@ -439,16 +458,7 @@ function ReportEditor({
                       !!pendingLink ||
                       !conclusion.trim()
                     }
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          t(
-                            "Finalize this report? Final content will be locked; later changes require an amendment.",
-                          ),
-                        )
-                      )
-                        save.mutate(true);
-                    }}
+                    onClick={() => setFinalizeOpen(true)}
                   >
                     <FileCheck2 size={16} />
                     {t("Finalize report")}
@@ -457,45 +467,141 @@ function ReportEditor({
               )}
             </form>
           )}
-          {amendOpen && (
-            <form
-              className="ci-amend-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                amend.mutate();
-              }}
-            >
-              <label>
-                {t("Amendment reason")}
-                <Input
-                  aria-label={t("Amendment reason")}
-                  required
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  maxLength={1000}
-                />
-              </label>
-              <div className="ci-row-actions">
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={
-                    !canWriteReport || amend.isPending || !reason.trim()
-                  }
-                >
-                  {t("Create amendment")}
-                </Button>
+          <Dialog
+            open={amendOpen}
+            onOpenChange={(open) => {
+              if (!amend.isPending) setAmendOpen(open);
+            }}
+          >
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t("Amend report")}</DialogTitle>
+                <DialogDescription>
+                  {t(
+                    "Final reports are preserved. Changes create a new report version.",
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  amend.mutate();
+                }}
+              >
+                <div className="pb-4">
+                  <Label className="ci-form-label">
+                    {t("Amendment reason")}
+                    <Input
+                      aria-label={t("Amendment reason")}
+                      required
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      maxLength={1000}
+                    />
+                  </Label>
+                  {amend.error && <ErrorState error={amend.error} />}
+                </div>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={amend.isPending}
+                    onClick={() => setAmendOpen(false)}
+                  >
+                    {t("Cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={
+                      !canWriteReport || amend.isPending || !reason.trim()
+                    }
+                  >
+                    {t("Create amendment")}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+          <AlertDialog
+            open={finalizeOpen}
+            onOpenChange={(open) => {
+              if (!save.isPending) setFinalizeOpen(open);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("Finalize report")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t(
+                    "Finalize this report? Final content will be locked; later changes require an amendment.",
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              {save.error && (
+                <div className="px-4 md:px-6">
+                  <ErrorState error={save.error} />
+                </div>
+              )}
+              <AlertDialogFooter>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setAmendOpen(false)}
+                  variant="outline"
+                  disabled={save.isPending}
+                  onClick={() => setFinalizeOpen(false)}
                 >
                   {t("Cancel")}
                 </Button>
-              </div>
-            </form>
-          )}
+                <Button
+                  type="button"
+                  disabled={!canWriteReport || save.isPending || !!pendingLink}
+                  onClick={() => save.mutate(true)}
+                >
+                  {save.isPending ? t("Saving…") : t("Finalize report")}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <AlertDialog
+            open={pendingVersion !== null}
+            onOpenChange={(open) => {
+              if (!open) setPendingVersion(null);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {t("Discard unsaved report changes?")}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t(
+                    "Your unsaved conclusion will be discarded when you open another report version.",
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPendingVersion(null)}
+                >
+                  {t("Cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => {
+                    if (pendingVersion) {
+                      setDirty(false);
+                      setActiveId(pendingVersion);
+                    }
+                    setPendingVersion(null);
+                  }}
+                >
+                  {t("Discard changes")}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           {(save.error || amend.error || reports.error || retryLink.error) && (
             <ErrorState
               error={
@@ -544,7 +650,7 @@ function ReportEditor({
               )}
             </p>
           </div>
-        </section>
+        </Card>
       </div>
     </>
   );

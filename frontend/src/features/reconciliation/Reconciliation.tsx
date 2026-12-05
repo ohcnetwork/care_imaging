@@ -1,3 +1,7 @@
+import { SubsectionTitle } from "../../components/ui/typography";
+import { Label } from "../../components/ui/label";
+import { Card } from "../../components/ui/card";
+import { SelectField } from "../../components/SelectField";
 import { useScopedImagingMutation as useMutation } from "../../context";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -45,12 +49,12 @@ export function Reconciliation({ facilityId }: { facilityId: string }) {
       ) : cases.error ? (
         <ErrorState error={cases.error} retry={() => void cases.refetch()} />
       ) : !cases.data?.results.length ? (
-        <section className="ci-panel">
+        <Card className="ci-panel">
           <Empty
             title="No reconciliation cases"
             description="Unmatched imports and identifier conflicts will appear here for authorized review."
           />
-        </section>
+        </Card>
       ) : (
         <div className="ci-case-list">
           {cases.data.results.map((item) => (
@@ -103,13 +107,13 @@ function CaseCard({
     },
   });
   return (
-    <article
+    <Card
       className="ci-panel ci-panel-pad"
       data-testid={`reconciliation-case-${item.id}`}
     >
       <div className="ci-section-heading">
         <div>
-          <h3>{t("Identifier review")}</h3>
+          <SubsectionTitle>{t("Identifier review")}</SubsectionTitle>
           <p>{item.reason}</p>
         </div>
         <Status value={item.state} />
@@ -132,24 +136,25 @@ function CaseCard({
           }}
           className="ci-form-grid"
         >
-          <label>
+          <Label className="ci-form-label">
             {t("Reconciliation target")}
-            <select
-              className="ci-select"
+            <SelectField
+              className="w-full"
               data-testid="reconciliation-target"
               value={mode}
-              onChange={(e) => {
-                setMode(e.target.value as "order" | "patient");
+              onValueChange={(value) => {
+                setMode(value as "order" | "patient");
                 setOrderId("");
                 setPatientId("");
               }}
+              aria-label={t("Reconciliation target")}
             >
               <option value="order">{t("Authorized clinical order")}</option>
               <option value="patient">
                 {t("External study — patient only")}
               </option>
-            </select>
-          </label>
+            </SelectField>
+          </Label>
           <div className="ci-muted">
             {t(
               mode === "order"
@@ -158,14 +163,15 @@ function CaseCard({
             )}
           </div>
           {mode === "order" ? (
-            <label>
+            <Label className="ci-form-label">
               {t("Verified clinical order")}
-              <select
+              <SelectField
                 data-testid="reconciliation-order"
-                className="ci-select"
+                className="w-full"
                 required
                 value={orderId}
-                onChange={(e) => setOrderId(e.target.value)}
+                onValueChange={(value) => setOrderId(value)}
+                aria-label={t("Verified clinical order")}
               >
                 <option value="">{t("Select a verified match")}</option>
                 {orders.map((o) => (
@@ -173,12 +179,12 @@ function CaseCard({
                     {o.accession} · {o.patient.name}
                   </option>
                 ))}
-              </select>
-            </label>
+              </SelectField>
+            </Label>
           ) : (
             <PatientPicker facilityId={facilityId} onSelected={setPatientId} />
           )}
-          <label>
+          <Label className="ci-form-label">
             {t("Patient identity review reason")}
             <Textarea
               data-testid="reconciliation-reason"
@@ -187,7 +193,7 @@ function CaseCard({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-          </label>
+          </Label>
           <div>
             <Button
               data-testid="reconciliation-resolve"
@@ -218,6 +224,6 @@ function CaseCard({
           )}
         </p>
       )}
-    </article>
+    </Card>
   );
 }

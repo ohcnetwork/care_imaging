@@ -1,3 +1,27 @@
+import { FieldSet } from "../../components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "../../components/ui/input-group";
+import { FilterSelect } from "../../components/ui/filter-select";
+import {
+  Frame,
+  FrameHeader,
+  FramePanel,
+  FrameFooter,
+} from "../../components/ui/frame";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "../../components/ui/dialog";
+import { SubsectionTitle, DenseTitle } from "../../components/ui/typography";
+import { Label } from "../../components/ui/label";
+import { Card, CardContent } from "../../components/ui/card";
+import { SelectField } from "../../components/SelectField";
 import { useScopedImagingMutation as useMutation } from "../../context";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,6 +91,23 @@ export function Worklist({
   if (status) params.set("status", status);
   if (modality) params.set("modality", modality);
   const orders = useImagingQuery<Page<Order>>(`orders/?${params}`);
+  const workflowStatuses = [
+    "requested",
+    "scheduled",
+    "arrived",
+    "acquiring",
+    "acquired",
+    "qc",
+    "reporting",
+    "verified",
+    "communicated",
+    "on_hold",
+    "cancelled",
+    "failed",
+  ];
+  const statusLabels = workflowStatuses.map((value) =>
+    t(value.replaceAll("_", " ")),
+  );
   const base = `/facility/${facilityId}/imaging`;
   const resetFilters = (fn: () => void) => {
     setOffset(0);
@@ -130,67 +171,59 @@ export function Worklist({
             : "ci-worklist-layout"
         }
       >
-        <section className="ci-panel ci-min-zero">
-          <form
-            className="ci-toolbar"
-            onSubmit={(e) => {
-              e.preventDefault();
-              resetFilters(() => setSearchTerm(search));
-            }}
-          >
-            <div className="ci-search">
-              <Search size={17} />
-              <Input
-                aria-label={t("Search imaging orders")}
-                placeholder={t("Search patient, accession, procedure…")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+        <Frame stacked dense className="min-w-0">
+          <FrameHeader>
+            <form
+              className="ci-toolbar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                resetFilters(() => setSearchTerm(search));
+              }}
+            >
+              <InputGroup className="min-w-48 flex-1">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  aria-label={t("Search imaging orders")}
+                  placeholder={t("Search patient, accession, procedure…")}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </InputGroup>
+              <Button type="submit" variant="outline" size="sm">
+                {t("Search")}
+              </Button>
+              <FilterSelect
+                value={status ? t(status.replaceAll("_", " ")) : ""}
+                label={t("Order status")}
+                placeholder={t("All statuses")}
+                options={statusLabels}
+                onValueChange={(value) =>
+                  resetFilters(() =>
+                    setStatus(
+                      workflowStatuses[statusLabels.indexOf(value ?? "")] ?? "",
+                    ),
+                  )
+                }
+                onClear={() => resetFilters(() => setStatus(""))}
               />
-            </div>
-            <Button type="submit" variant="outline" size="sm">
-              {t("Search")}
-            </Button>
-            <select
-              aria-label={t("Order status")}
-              className="ci-select"
-              value={status}
-              onChange={(e) => resetFilters(() => setStatus(e.target.value))}
-            >
-              <option value="">{t("All statuses")}</option>
-              {[
-                "requested",
-                "scheduled",
-                "arrived",
-                "acquiring",
-                "acquired",
-                "qc",
-                "reporting",
-                "verified",
-                "communicated",
-                "on_hold",
-                "cancelled",
-                "failed",
-              ].map((s) => (
-                <option key={s} value={s}>
-                  {t(s.replaceAll("_", " "))}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label={t("Modality")}
-              className="ci-select"
-              value={modality}
-              onChange={(e) => resetFilters(() => setModality(e.target.value))}
-            >
-              <option value="">{t("All modalities")}</option>
-              {(Array.isArray(config?.capabilities.supported_modalities)
-                ? config.capabilities.supported_modalities
-                : []
-              ).map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </form>
+              <FilterSelect
+                value={modality}
+                label={t("Modality")}
+                placeholder={t("All modalities")}
+                options={
+                  Array.isArray(config?.capabilities.supported_modalities)
+                    ? config.capabilities.supported_modalities
+                    : []
+                }
+                onValueChange={(value) =>
+                  resetFilters(() => setModality(value ?? ""))
+                }
+                onClear={() => resetFilters(() => setModality(""))}
+              />
+            </form>
+          </FrameHeader>
           {orders.isLoading ? (
             <Loading />
           ) : orders.error ? (
@@ -205,143 +238,157 @@ export function Worklist({
             />
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {[
-                      "Patient / accession",
-                      "Procedure",
-                      "Priority",
-                      "Schedule / station",
-                      "Workflow",
-                      "Images",
-                      "Actions",
-                    ].map((s) => (
-                      <TableHead key={s}>{t(s)}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {orders.data.results.map((order) => (
-                    <TableRow
-                      key={order.id}
-                      className="ci-work-row"
-                      data-testid={`order-row-${order.id}`}
-                    >
-                      <TableCell>
-                        <button
-                          className="ci-patient-button"
-                          onClick={() =>
-                            setSelected(
-                              selected?.id === order.id ? null : order,
-                            )
+              <FramePanel className="overflow-hidden p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {[
+                        "Patient / accession",
+                        "Procedure",
+                        "Priority",
+                        "Schedule / station",
+                        "Workflow",
+                        "Images",
+                        "Actions",
+                      ].map((s) => (
+                        <TableHead
+                          key={s}
+                          className={
+                            s === "Actions"
+                              ? "sticky right-0 z-20 min-w-28 border-l border-border bg-background"
+                              : undefined
                           }
                         >
-                          {order.patient.name}
-                        </button>
-                        <div className="ci-mono ci-muted">
-                          {order.accession}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <strong className="ci-procedure">
-                          {order.procedure}
-                        </strong>
-                        <div className="ci-muted">
-                          {order.modality || t("Modality not configured")} ·{" "}
-                          {order.facility.name}
-                          {!hasConfiguredProtocol(order) && (
-                            <div className="ci-fineprint">
-                              {t(
-                                "Configure an imaging protocol before scheduling or importing images.",
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            order.priority === "stat"
-                              ? "destructive"
-                              : order.priority === "urgent"
-                                ? "warning"
-                                : "secondary"
-                          }
-                        >
-                          {t(order.priority)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <DateTime value={order.scheduled_at} />
-                        <div className="ci-muted">
-                          {order.station || t("Station unassigned")}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Status value={order.status} />
-                        {order.assigned_to && (
-                          <div className="ci-muted">
-                            {order.assigned_to.name}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {order.studies.length ? (
-                          order.studies.map((study) => (
-                            <div key={study.id}>
-                              <PathLink
-                                to={`${base}/studies/${study.id}`}
-                                data-testid={`study-link-${study.id}`}
-                                className="ci-text-link"
-                              >
-                                {study.instance_count} {t("instances")}
-                                <ArrowRight size={13} />
-                              </PathLink>
-                              <Status value={study.availability} />
-                            </div>
-                          ))
-                        ) : (
-                          <span className="ci-muted">
-                            {t("Awaiting images")}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="ci-row-actions">
+                          {t(s)}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {orders.data.results.map((order) => (
+                      <TableRow
+                        key={order.id}
+                        className="ci-work-row"
+                        data-testid={`order-row-${order.id}`}
+                      >
+                        <TableCell>
                           <Button
-                            variant="outline"
-                            size="xs"
+                            variant="link"
+                            className="h-auto justify-start p-0 font-semibold"
                             onClick={() =>
                               setSelected(
                                 selected?.id === order.id ? null : order,
                               )
                             }
                           >
-                            {t(
-                              hasOrderPermission(
-                                order,
-                                config?.permissions,
-                                "can_manage_imaging_workflow",
-                              )
-                                ? "Manage"
-                                : "Review",
-                            )}
+                            {order.patient.name}
                           </Button>
-                          <PathLink
-                            to={`${base}/orders/${order.id}/report`}
-                            className="ci-text-link"
+                          <div className="ci-mono ci-muted">
+                            {order.accession}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <strong className="ci-procedure">
+                            {order.procedure}
+                          </strong>
+                          <div className="ci-muted">
+                            {order.modality || t("Modality not configured")} ·{" "}
+                            {order.facility.name}
+                            {!hasConfiguredProtocol(order) && (
+                              <div className="ci-fineprint">
+                                {t(
+                                  "Configure an imaging protocol before scheduling or importing images.",
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              order.priority === "stat"
+                                ? "destructive"
+                                : order.priority === "urgent"
+                                  ? "warning"
+                                  : "secondary"
+                            }
                           >
-                            {t("Report")}
-                            <ArrowRight size={13} />
-                          </PathLink>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="ci-pagination">
+                            {order.priority === "stat"
+                              ? "STAT"
+                              : t(order.priority)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <DateTime value={order.scheduled_at} />
+                          <div className="ci-muted">
+                            {order.station || t("Station unassigned")}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Status value={order.status} />
+                          {order.assigned_to && (
+                            <div className="ci-muted">
+                              {order.assigned_to.name}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {order.studies.length ? (
+                            order.studies.map((study) => (
+                              <div key={study.id}>
+                                <PathLink
+                                  to={`${base}/studies/${study.id}`}
+                                  data-testid={`study-link-${study.id}`}
+                                  className="ci-text-link"
+                                >
+                                  {study.instance_count} {t("instances")}
+                                  <ArrowRight size={13} />
+                                </PathLink>
+                                <Status value={study.availability} />
+                              </div>
+                            ))
+                          ) : (
+                            <span className="ci-muted">
+                              {t("Awaiting images")}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="sticky right-0 z-10 min-w-28 border-l border-border bg-background">
+                          <div className="ci-row-actions">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() =>
+                                setSelected(
+                                  selected?.id === order.id ? null : order,
+                                )
+                              }
+                            >
+                              {t(
+                                hasOrderPermission(
+                                  order,
+                                  config?.permissions,
+                                  "can_manage_imaging_workflow",
+                                )
+                                  ? "Manage"
+                                  : "Review",
+                              )}
+                            </Button>
+                            <PathLink
+                              to={`${base}/orders/${order.id}/report`}
+                              className="ci-text-link"
+                            >
+                              {t("Report")}
+                              <ArrowRight size={13} />
+                            </PathLink>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </FramePanel>
+              <FrameFooter className="ci-pagination">
                 <span>
                   {offset + 1}–{Math.min(offset + PAGE_SIZE, orders.data.count)}{" "}
                   {t("of")} {orders.data.count}
@@ -364,18 +411,41 @@ export function Worklist({
                     {t("Next")}
                   </Button>
                 </div>
-              </div>
+              </FrameFooter>
             </>
           )}
-          {selected && (
-            <OrderActions
-              key={`${selected.id}-${selected.revision}`}
-              order={selected}
-              onClose={() => setSelected(null)}
-              onUpdated={setSelected}
-            />
-          )}
-        </section>
+          <Dialog
+            open={!!selected}
+            onOpenChange={(open) => {
+              if (!open) setSelected(null);
+            }}
+          >
+            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl">
+              <DialogHeader>
+                <DialogTitle>{t("Manage imaging order")}</DialogTitle>
+                <DialogDescription>
+                  {selected
+                    ? `${selected.patient.name} · ${selected.accession}`
+                    : ""}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="min-w-0">
+                {selected && (
+                  <OrderActions
+                    key={`${selected.id}-${selected.revision}`}
+                    order={selected}
+                    onClose={() => setSelected(null)}
+                    onUpdated={(updated) =>
+                      setSelected((current) =>
+                        current?.id === updated.id ? updated : current,
+                      )
+                    }
+                  />
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+        </Frame>
         {!radiologist && config?.permissions?.can_import_imaging && (
           <ImportPanel
             facilityId={facilityId}
@@ -398,13 +468,17 @@ function Metric({
 }) {
   const { t } = useImaging();
   return (
-    <div className="ci-metric">
-      <span className="ci-metric-icon">{icon}</span>
-      <div>
-        <span>{t(label)}</span>
-        <strong>{value ?? "—"}</strong>
-      </div>
-    </div>
+    <Card size="sm" className="ci-metric">
+      <CardContent className="flex items-center gap-3 pt-4">
+        <span className="ci-metric-icon">{icon}</span>
+        <div>
+          <p className="text-sm text-muted-foreground">{t(label)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">
+            {value ?? "—"}
+          </p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -480,9 +554,9 @@ function OrderActions({
     <section className="ci-order-detail" aria-label={t("Manage imaging order")}>
       <div className="ci-section-heading">
         <div>
-          <h3>
+          <SubsectionTitle>
             {order.patient.name} · {order.accession}
-          </h3>
+          </SubsectionTitle>
           <CoreOrderLink
             facilityId={order.facility.id}
             requestId={order.service_request_id}
@@ -514,7 +588,7 @@ function OrderActions({
           )}
         </p>
       )}
-      <fieldset className="ci-form-grid ci-fieldset" disabled={!canManage}>
+      <FieldSet className="ci-form-grid ci-fieldset" disabled={!canManage}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -524,9 +598,9 @@ function OrderActions({
             });
           }}
         >
-          <fieldset className="ci-fieldset" disabled={!canSchedule}>
-            <h4>{t("Schedule acquisition")}</h4>
-            <label>
+          <FieldSet className="ci-fieldset" disabled={!canSchedule}>
+            <DenseTitle>{t("Schedule acquisition")}</DenseTitle>
+            <Label className="ci-form-label">
               {t("Scheduled time (local)")}
               <Input
                 type="datetime-local"
@@ -534,8 +608,8 @@ function OrderActions({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
-            </label>
-            <label>
+            </Label>
+            <Label className="ci-form-label">
               {t("Station")}
               <Input
                 required
@@ -543,11 +617,11 @@ function OrderActions({
                 value={station}
                 onChange={(e) => setStation(e.target.value)}
               />
-            </label>
+            </Label>
             <Button size="sm" type="submit" disabled={action.isPending}>
               {t("Save schedule")}
             </Button>
-          </fieldset>
+          </FieldSet>
         </form>
         <form
           onSubmit={(e) => {
@@ -555,23 +629,24 @@ function OrderActions({
             submit("transition", { status, reason });
           }}
         >
-          <h4>{t("Update fulfillment")}</h4>
-          <label>
+          <DenseTitle>{t("Update fulfillment")}</DenseTitle>
+          <Label className="ci-form-label">
             {t("Next status")}
-            <select
-              className="ci-select"
+            <SelectField
+              className="w-full"
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              onValueChange={(value) => setStatus(value)}
               disabled={!order.allowed_transitions.length}
+              aria-label={t("Next status")}
             >
               {order.allowed_transitions.map((s) => (
                 <option value={s} key={s}>
                   {t(s.replaceAll("_", " "))}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
+            </SelectField>
+          </Label>
+          <Label className="ci-form-label">
             {t("Transition reason")}
             <Textarea
               required
@@ -579,7 +654,7 @@ function OrderActions({
               onChange={(e) => setReason(e.target.value)}
               maxLength={1000}
             />
-          </label>
+          </Label>
           <div className="ci-row-actions">
             <Button
               type="submit"
@@ -611,14 +686,15 @@ function OrderActions({
             });
           }}
         >
-          <h4>{t("Assign interpretation")}</h4>
-          <label>
+          <DenseTitle>{t("Assign interpretation")}</DenseTitle>
+          <Label className="ci-form-label">
             {t("Assignee")}
-            <select
-              className="ci-select"
+            <SelectField
+              className="w-full"
               value={assignee}
-              onChange={(e) => setAssignee(e.target.value)}
+              onValueChange={(value) => setAssignee(value)}
               disabled={users.isLoading || !!users.error}
+              aria-label={t("Assignee")}
             >
               <option value="">{t("Unassigned")}</option>
               {users.data?.results.map((user) => (
@@ -628,9 +704,9 @@ function OrderActions({
                     .join(" ") || user.username}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
+            </SelectField>
+          </Label>
+          <Label className="ci-form-label">
             {t("Assignment reason")}
             <Textarea
               required
@@ -638,7 +714,7 @@ function OrderActions({
               value={assignmentReason}
               onChange={(e) => setAssignmentReason(e.target.value)}
             />
-          </label>
+          </Label>
           <Button
             size="sm"
             type="submit"
@@ -653,7 +729,7 @@ function OrderActions({
             {t("The assignee must have CARE access to this clinical order.")}
           </p>
         </form>
-      </fieldset>
+      </FieldSet>
       {action.error && <ErrorState error={action.error} />}
       {refresh.error && <ErrorState error={refresh.error} />}
       <p role="status" className="ci-success">
@@ -728,13 +804,13 @@ export function ImportPanel({
     upload.mutate();
   }
   return (
-    <aside className="ci-panel ci-import" data-testid="import-form">
+    <Card className="ci-panel ci-import" data-testid="import-form">
       <div className="ci-import-heading">
         <span>
           <Upload size={19} />
         </span>
         <div>
-          <h3>{t("Import images")}</h3>
+          <SubsectionTitle>{t("Import images")}</SubsectionTitle>
           <p>{t("Manual DICOM upload")}</p>
         </div>
       </div>
@@ -744,14 +820,15 @@ export function ImportPanel({
         )}
       </p>
       <form onSubmit={handleSubmit}>
-        <label>
+        <Label className="ci-form-label">
           {t("Clinical order")}
-          <select
-            className="ci-select"
+          <SelectField
+            className="w-full"
             data-testid="order-select"
             value={orderId}
-            onChange={(e) => setOrderId(e.target.value)}
+            onValueChange={(value) => setOrderId(value)}
             disabled={upload.isPending}
+            aria-label={t("Clinical order")}
           >
             <option value="">
               {t("Unmatched import — reconciliation required")}
@@ -775,9 +852,9 @@ export function ImportPanel({
                   : ""}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="ci-upload-zone">
+          </SelectField>
+        </Label>
+        <Label className="ci-upload-zone ci-form-label">
           <Upload size={23} />
           <strong>{t("Choose DICOM files")}</strong>
           <span>{t("DICOM instances only; no ZIP archives")}</span>
@@ -794,7 +871,7 @@ export function ImportPanel({
               finalize.reset();
             }}
           />
-        </label>
+        </Label>
         {files.length > 0 && (
           <p className="ci-muted">
             {files.length} {t("files selected")} ·{" "}
@@ -803,7 +880,7 @@ export function ImportPanel({
           </p>
         )}
         {!orderId && (
-          <label>
+          <Label className="ci-form-label">
             {t("Import reason")}
             <Textarea
               value={reason}
@@ -813,7 +890,7 @@ export function ImportPanel({
                 "Describe the source and why an order could not be matched.",
               )}
             />
-          </label>
+          </Label>
         )}
         <Button
           data-testid="upload-submit"
@@ -840,7 +917,7 @@ export function ImportPanel({
       {upload.error && <ErrorState error={upload.error} />}
       {receipts.length > 0 && (
         <div className="ci-receipts" role="status">
-          <h4>{t("Archive receipts")}</h4>
+          <DenseTitle>{t("Archive receipts")}</DenseTitle>
           {receipts.map((r) => (
             <div key={r.id}>
               <Status value={r.state} />
@@ -892,6 +969,6 @@ export function ImportPanel({
           "Unmatched or conflicting identifiers stay quarantined until an authorized review.",
         )}
       </p>
-    </aside>
+    </Card>
   );
 }

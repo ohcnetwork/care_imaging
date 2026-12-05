@@ -15,6 +15,18 @@ export default defineConfig({
       shared: [
         "react",
         "react-dom",
+        {
+          "use-sync-external-store/shim": {
+            import: false,
+            requiredVersion: "1.7.0",
+          },
+        },
+        {
+          "use-sync-external-store/shim/with-selector": {
+            import: false,
+            requiredVersion: "1.7.0",
+          },
+        },
         "react-i18next",
         "@tanstack/react-query",
         "@tanstack/react-router",

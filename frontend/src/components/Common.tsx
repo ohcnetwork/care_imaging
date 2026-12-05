@@ -1,19 +1,26 @@
 import { Link } from "@tanstack/react-router";
-import {
-  AlertCircle,
-  ArrowUpRight,
-  LoaderCircle,
-  ScanLine,
-} from "lucide-react";
+import { AlertCircle, ArrowUpRight, ScanLine } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
+import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
+import {
+  Empty as EmptyRoot,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  EmptyDescription,
+} from "./ui/empty";
+import { Spinner } from "./ui/spinner";
+import { SectionTitle, Muted } from "./ui/typography";
+import { cn } from "../lib/utils";
 import { useImaging } from "../context";
 import { formatClinicalDate } from "../lib/dates";
 
 export function PathLink({
   to,
   children,
+  className,
   ...rest
 }: {
   to: string;
@@ -22,7 +29,14 @@ export function PathLink({
   "data-testid"?: string;
 }) {
   return (
-    <Link to={to} {...rest}>
+    <Link
+      to={to}
+      className={cn(
+        "font-medium text-primary hover:underline underline-offset-4",
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </Link>
   );
@@ -36,6 +50,7 @@ export function Status({ value }: { value: string }) {
     "final",
     "resolved",
     "healthy",
+    "connected",
   ].includes(value)
     ? "success"
     : ["failed", "quarantined", "cancelled", "unavailable"].includes(value)
@@ -59,25 +74,28 @@ export function ErrorState({
 }) {
   const { t } = useImaging();
   return (
-    <div role="alert" className="ci-error">
+    <Alert variant="destructive" className="my-3">
       <AlertCircle size={20} />
-      <div>
-        <strong>{t("Unable to complete request")}</strong>
+      <AlertTitle>{t("Unable to complete request")}</AlertTitle>
+      <AlertDescription>
         <p>{error instanceof Error ? error.message : t("Please try again.")}</p>
         {retry && (
           <Button variant="outline" size="sm" onClick={retry}>
             {t("Try again")}
           </Button>
         )}
-      </div>
-    </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 export function Loading() {
   const { t } = useImaging();
   return (
-    <div className="ci-empty" role="status">
-      <LoaderCircle className="ci-spin" />
+    <div
+      className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"
+      role="status"
+    >
+      <Spinner />
       {t("Loading imaging workspace…")}
     </div>
   );
@@ -91,11 +109,15 @@ export function Empty({
 }) {
   const { t } = useImaging();
   return (
-    <div className="ci-empty">
-      <ScanLine size={30} />
-      <strong>{t(title)}</strong>
-      <p>{t(description)}</p>
-    </div>
+    <EmptyRoot>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <ScanLine />
+        </EmptyMedia>
+        <EmptyTitle>{t(title)}</EmptyTitle>
+        <EmptyDescription>{t(description)}</EmptyDescription>
+      </EmptyHeader>
+    </EmptyRoot>
   );
 }
 export function DateTime({ value }: { value?: string | null }) {
@@ -120,8 +142,8 @@ export function Heading({
   return (
     <div className="ci-section-heading">
       <div>
-        <h2>{t(title)}</h2>
-        <p>{t(description)}</p>
+        <SectionTitle>{t(title)}</SectionTitle>
+        <Muted className="mt-1 max-w-3xl">{t(description)}</Muted>
       </div>
       {action}
     </div>

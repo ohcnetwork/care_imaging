@@ -8,12 +8,13 @@
     "node": "24.x"
   },
   "scripts": {
-    "build": "tsc --noEmit && vite build && node scripts/verify-build.mjs",
+    "build": "npm run verify:ui && tsc --noEmit && vite build && node scripts/verify-build.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ignore-pattern components/ui/** --ignore-pattern hooks/use-auto-space.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "generate:api": "npm --prefix tools/schema run generate"
+    "generate:api": "npm --prefix tools/schema run generate",
+    "verify:ui": "node scripts/verify-ui-source.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
