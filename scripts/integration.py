@@ -31,6 +31,20 @@ DATABASES = {
 
 def guard_environment():
     """Reject inherited production/unknown routing before any mutation."""
+    if os.environ.get("DJANGO_SECRET_KEY"):
+        validation = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/host_signing_keys.py"),
+                "check-env",
+                os.environ.get("CARE_IMAGING_TENANT", "synthetic-a"),
+            ],
+            capture_output=True,
+        )
+        if validation.returncode:
+            raise RuntimeError(
+                "Inherited signing key does not match the private tenant key"
+            )
     if value := os.environ.get("DATABASE_URL"):
         parsed = urllib.parse.urlsplit(value)
         expected = {

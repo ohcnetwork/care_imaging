@@ -27,6 +27,13 @@ class IntegrationSafetyTests(unittest.TestCase):
             self.assertNotIn("CARE_IMAGING_ARCHIVE_PASSWORD", env)
             self.assertNotIn("CARE_IMAGING_ARCHIVE_USERNAME", env)
 
+    def test_inherited_signing_key_is_rejected_before_actions(self):
+        with patch.dict(
+            os.environ, {"DJANGO_SECRET_KEY": "untrusted-local-fixture"}, clear=True
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Inherited signing key"):
+                cli.guard_environment()
+
     def test_remote_database_is_rejected_before_actions(self):
         with patch.dict(
             os.environ,

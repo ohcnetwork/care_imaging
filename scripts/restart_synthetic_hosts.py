@@ -42,6 +42,7 @@ def owned_pid(suffix):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=["enterprise", "seaweed"], required=True)
+    parser.add_argument("--revoke-viewers-reason")
     args = parser.parse_args()
     active = RUNTIME / "active-storage.json"
     previous = (
@@ -66,6 +67,20 @@ def main():
             result.get(key) is True for key in requirements
         ):
             raise RuntimeError("Synthetic archive copy has not passed")
+    for suffix in ("a", "b"):
+        pid = owned_pid(suffix)
+        if pid:
+            os.kill(pid, signal.SIGTERM)
+            for _ in range(100):
+                if owned_pid(suffix) is None:
+                    break
+                time.sleep(0.05)
+            else:
+                raise RuntimeError(
+                    "Managed CARE process did not stop; no other process was signalled"
+                )
+        (RUNTIME / f"host-synthetic-{suffix}.pid").unlink(missing_ok=True)
+    if previous != args.profile or args.revoke_viewers_reason:
         for suffix in ("a", "b"):
             env = dict(os.environ)
             for name in (
@@ -97,25 +112,13 @@ def main():
                     str(ROOT / "scripts/host_manage.sh"),
                     "revoke_imaging_viewers",
                     "--reason",
-                    "Verified synthetic-only maintained object-store cutover",
+                    args.revoke_viewers_reason
+                    or "Verified synthetic-only maintained object-store cutover",
                 ],
                 cwd=ROOT,
                 env=env,
                 check=True,
             )
-    for suffix in ("a", "b"):
-        pid = owned_pid(suffix)
-        if pid:
-            os.kill(pid, signal.SIGTERM)
-            for _ in range(100):
-                if owned_pid(suffix) is None:
-                    break
-                time.sleep(0.05)
-            else:
-                raise RuntimeError(
-                    "Managed CARE process did not stop; no other process was signalled"
-                )
-        (RUNTIME / f"host-synthetic-{suffix}.pid").unlink(missing_ok=True)
     # This marker is operator configuration, never a request-controlled selector.
     active.write_text(json.dumps({"profile": args.profile}) + "\n")
     active.chmod(0o600)

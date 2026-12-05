@@ -88,7 +88,10 @@ Inherited production/unknown database or Redis URLs and an alternate host
 checkout path are rejected before mutations. The only permitted clinical
 database destinations are the known synthetic role/name pairs at loopback
 PostgreSQL port 55432; each child gets its own fixed tenant database, Redis
-namespace and signing key. This is not shared-runtime tenant routing.
+namespace and private persistent signing key. Signing files are generated once
+under ignored artifacts/runtime/signing, with directory 0700/files 0600, and
+inherited key mismatches are rejected. Existing published example keys are not
+used by the running preview. This is not shared-runtime tenant routing.
 
 ## Executed validation and limits
 

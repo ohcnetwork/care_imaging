@@ -19,6 +19,18 @@ def start():
             "Choose the explicit synthetic-a or synthetic-b local deployment"
         )
     suffix = "b" if tenant == "synthetic-b" else "a"
+    validation = subprocess.run(
+        [
+            sys.executable,
+            str(root / "scripts/host_signing_keys.py"),
+            "check-env",
+            tenant,
+        ],
+        env=env,
+        capture_output=True,
+    )
+    if validation.returncode:
+        raise RuntimeError("Private tenant signing-key validation failed")
     expected_database = "/care_imaging_b" if suffix == "b" else "/care_imaging"
     database = urlsplit(env.get("DATABASE_URL", ""))
     expected_role = "care_imaging_b_app" if suffix == "b" else "care_imaging_app"

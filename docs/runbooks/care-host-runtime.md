@@ -136,3 +136,41 @@ and ignored `artifacts/supply-chain/security-upgrade/`. New CARE Docker image
 builds and a clean-machine complete bootstrap were not run. Released-host
 compatibility, other native platforms and production deployment remain separate
 gates. Final HTTP/browser results are recorded by the independent security tests.
+
+## Private local signing keys before source publication
+
+The live synthetic A/B deployments now use separate random 64-byte signing
+keys, stored only in ignored `artifacts/runtime/signing/synthetic-a.key` and
+`synthetic-b.key`. The directory is mode 0700 and files are mode 0600.
+`host_signing_keys.py` creates them atomically once and reuses them; its CLI
+prints only the path. It rejects symlinks, unknown tenants, unsafe permissions
+and malformed files. `host_env.sh` reads the fixed tenant file and rejects an
+inherited mismatch; `host_runtime.py` validates the same binding before launch.
+There is no fallback to published example keys or SECRET_KEY_FALLBACKS.
+
+Preserve these private files across ordinary restarts. Do not delete keys as a
+demo reset. Planned signing-key replacement requires a coordinated web stop,
+audited viewer-grant revocation and restart, followed by fresh logins. The
+maintenance entry point accepts an explicit revocation reason:
+
+```sh
+python scripts/restart_synthetic_hosts.py --profile seaweed \
+  --revoke-viewers-reason 'Planned local signing-key replacement'
+```
+
+For the pre-publication replacement, old access and refresh JWTs were captured
+privately, A/B web was stopped once, outstanding viewer grants were revoked,
+and both processes restarted. Old access/refresh JWTs then returned 403; fresh
+logins returned 200, new viewer grants 201 and authorized metadata 200 with 16
+instances per tenant. Wrong-tenant fresh JWTs returned 403. All nine health
+checks passed. Sixteen focused key/trust tests, Ruff and shell checks passed.
+Sanitized evidence is in `docs/evidence/private-signing-local.json`; raw tokens
+and key material remain ignored and were never printed.
+
+Django signing keys protect token/session/reset-token integrity. CARE password
+hashes, clinical records, Orthanc objects, S3 credentials, backup encryption
+keys and edge credential hashes do not derive from them. This replacement did
+not require a clinical migration or change existing passwords/storage/edge
+credentials. Viewer grants use independent random capabilities, so explicit
+revocation was necessary. This is local synthetic runtime provisioning, not a
+production secret-manager implementation.
