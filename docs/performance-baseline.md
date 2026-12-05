@@ -1,5 +1,8 @@
 # Local synthetic viewer performance baseline
 
+These timestamped baselines predate the 2026-12-05 CARE UI chrome/font alignment.
+They do not claim performance measurements of that later asset snapshot.
+
 ## Measured 544 KB case
 
 Executed 2026-12-04T23:10:53.883808+00:00 to 2026-12-04T23:13:57.145055+00:00 through the real local CARE ingress. All eight phases and 44 viewer sessions passed; 704 browser frame payload hashes and all reconstructed geometry/voxel checks matched the generated originals. No viewer reported a page/console error, HTTP failure, or external request.

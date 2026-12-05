@@ -32,6 +32,7 @@ module.exports = (env, argv) => {
       from: path.join(upstream, 'platform/app/public'), to: dist,
       globOptions: { ignore: ['**/config/**', '**/html-templates/**', '**/*.map'] },
     }, { from: path.join(__dirname, 'care-bootstrap.js'), to: 'care-bootstrap.js' },
+    { from: path.join(__dirname, 'fonts'), to: 'fonts' },
     { from: path.join(upstream, 'LICENSE'), to: 'licenses/OHIF-MIT.txt' },
     ...['core', 'tools', 'dicom-image-loader'].map(name => ({
       from: path.join(upstream, `node_modules/@cornerstonejs/${name}/LICENSE`),

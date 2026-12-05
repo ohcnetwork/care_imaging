@@ -21,6 +21,8 @@ def main():
     parser.add_argument("--base", default="http://127.0.0.1:3000")
     parser.add_argument("--seed", type=Path, default=ROOT / "artifacts/integration/seed-a.json")
     parser.add_argument("--mpr", action="store_true")
+    parser.add_argument("--skip-expiry", action="store_true",
+                        help="Run rendering/controls only; explicitly report expiry as not rerun")
     parser.add_argument("--evidence-prefix", default="care-modern-ohif")
     args = parser.parse_args()
     seed = json.loads(args.seed.read_text())
@@ -76,7 +78,8 @@ def main():
 
         context.on("response", response)
         page = context.new_page()
-        page.clock.install()
+        if not args.skip_expiry:
+            page.clock.install()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("console", lambda message: console.append(message.text) if message.type == "error" else None)
         started = time.monotonic()
@@ -164,24 +167,26 @@ def main():
                 "page_errors": errors, "console": console, "http": http_errors, "external": external, "failed": failed}
             screenshot = target / f"{prefix}.png"
             page.screenshot(path=str(screenshot), full_page=True)
-            if args.mpr:
-                page.get_by_role("button", name="MPR", exact=True).click()
-                page.wait_for_function("() => !!document.querySelector('[data-testid=mpr-layout]')?.dataset.volumeGeometry", timeout=60000)
-            # Exercise the rendered application's real expiry timer; backend
-            # expiry/revocation is verified separately with server-side tests.
-            page.clock.fast_forward(301000)
-            page.get_by_role("alert").filter(has_text="session has expired").wait_for(timeout=5000)
-            assert viewport.evaluate("element => getComputedStyle(element).visibility") == "hidden"
-            assert not page.locator("canvas").count(), "Expired session retained a rendered canvas"
-            assert not errors and not console, {"page_errors": errors, "console": console}
+            if not args.skip_expiry:
+                if args.mpr:
+                    page.get_by_role("button", name="MPR", exact=True).click()
+                    page.wait_for_function("() => !!document.querySelector('[data-testid=mpr-layout]')?.dataset.volumeGeometry", timeout=60000)
+                # Exercise the rendered application's real expiry timer; backend
+                # expiry/revocation is verified separately with server-side tests.
+                page.clock.fast_forward(301000)
+                page.get_by_role("alert").filter(has_text="session has expired").wait_for(timeout=5000)
+                assert viewport.evaluate("element => getComputedStyle(element).visibility") == "hidden"
+                assert not page.locator("canvas").count(), "Expired session retained a rendered canvas"
+                assert not errors and not console, {"page_errors": errors, "console": console}
             report = {"timestamp": datetime.now(UTC).isoformat(), "ohif": "3.13.18", "cornerstone": "5.6.8",
                       "scope": "Real CARE auth/session/gateway and generated single-frame CT; no diagnostic validation",
                       "navigation_to_render_seconds": render_seconds, "browser": browser.version,
                       "successful_frame_responses": len(frames), "slice_navigation": True,
                       "frame_payloads_matching_generated_dicom_pixel_sha256": len(verified_frames),
                       "zoom_changes_pixels": True, "temporary_length_annotation_create_clear": True,
-                      "ui_expiry_blanks_and_purges_canvas_with_browser_clock_advance": True,
-                      "mpr_open_at_ui_expiry": args.mpr,
+                      "ui_expiry_blanks_and_purges_canvas_with_browser_clock_advance": None if args.skip_expiry else True,
+                      "ui_expiry_status": "not_rerun" if args.skip_expiry else "passed",
+                      "mpr_open_at_ui_expiry": None if args.skip_expiry else args.mpr,
                       "mpr": mpr_evidence,
                       "http_errors": http_errors, "page_errors": errors, "console_errors": console,
                       "external_requests": external, "network_failures": failed,

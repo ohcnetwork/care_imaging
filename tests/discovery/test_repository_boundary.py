@@ -1,11 +1,18 @@
 """Keep the clean-room source boundary through the authorized implementation."""
 
+import hashlib
 import json
 from pathlib import Path
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
+REVIEWED_FONTS = {
+    "viewer/upstream-build/fonts/figtree-latin-wght-normal.woff2":
+        "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
+    "viewer/upstream-build/fonts/geist-mono-latin-wght-normal.woff2":
+        "684ad5b531f81d43c1e8c7038262d5db7cdc1f68006e04d6c7769efa8d33c8cc",
+}
 
 
 class RepositoryBoundaryTests(unittest.TestCase):
@@ -55,6 +62,16 @@ class RepositoryBoundaryTests(unittest.TestCase):
             if path.suffix in {".pyc", ".png"}:
                 continue
             with self.subTest(file=str(path.relative_to(ROOT))):
+                relative = str(path.relative_to(ROOT))
+                if relative in REVIEWED_FONTS:
+                    # Only these licensed, reviewed source bytes are binary
+                    # exceptions. Unexpected binary files still fail decoding.
+                    self.assertEqual(
+                        hashlib.sha256(path.read_bytes()).hexdigest(),
+                        REVIEWED_FONTS[relative],
+                    )
+                    self.assertTrue(path.read_bytes().startswith(b"wOF2"))
+                    continue
                 contents = path.read_text()
                 for source in excluded:
                     self.assertNotIn(source, contents)

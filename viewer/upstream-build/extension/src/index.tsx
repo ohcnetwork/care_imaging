@@ -268,9 +268,8 @@ function StudyWorkstation() {
       if (tool && !(mpr && tool === 'Length')) selectTool(tool);
     }}>
     <header className="care-viewer-header">
-      <div><strong>CARE <span>IMAGING</span></strong><small>OHIF study workstation</small></div>
+      <div><strong>Study viewer</strong><small>OHIF workstation</small></div>
       <span className="care-validation">Local validation profile · Synthetic imaging</span>
-      <button onClick={() => window.close()}>Close viewer</button>
     </header>
     <section className="care-viewer-tools" aria-label="Image tools">
       {['WindowLevel', 'Pan', 'Zoom', 'Length'].map(name => <button key={name}
