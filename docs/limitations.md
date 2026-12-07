@@ -106,6 +106,13 @@ Dependency scans and component SBOMs are point-in-time evidence. Complete contai
 and codec inventories, license/source obligations, signed artifacts, update/rollback
 and external security review remain release gates. Clinical sign-off, operational
 ownership, retention/residency and jurisdictional assessments require stakeholders.
+
+On 2026-12-07 GitHub's push notice reported 19 open dependency alerts on the
+repository's existing default branch (14 moderate, five low). The connected
+installation cannot read alert details (`dependabot/alerts` returned HTTP 403),
+so their manifest/runtime scope has not been classified here. The remote
+frontend's production-only npm audit reported zero vulnerabilities; that narrower
+result does not clear the full repository/upstream graph or the release gate.
 No live clinical deployment, certification or production SLO is claimed.
 
 All performed archive/database/backup/restore/copy operations used isolated,

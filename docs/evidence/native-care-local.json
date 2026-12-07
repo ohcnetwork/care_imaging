@@ -158,5 +158,14 @@
     },
     "frame_response_count": 1,
     "raw_result_sha256": "19b79fcc1cd19a7b09f8ea9fe9dc307ba179966628e8c16a2b40479e50fb0cff"
+  },
+  "repository_default_branch_dependency_notice": {
+    "observed_date": "2026-12-07",
+    "open_alerts": 19,
+    "moderate": 14,
+    "low": 5,
+    "details_api_http_status": 403,
+    "scope_classified": false,
+    "frontend_production_audit_is_narrower_scope": true
   }
 }
