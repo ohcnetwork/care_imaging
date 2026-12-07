@@ -1,24 +1,46 @@
 # Frontend validation record
 
+The default manifest was subsequently simplified to the native CARE
+`ServiceRequestActions` integration. The dated worklist/custom-report evidence
+below describes the previous product surface. It does not validate the new
+native-only flow; the separate `tests/e2e/native_workflow.py` result must be
+consulted for that claim. Source and clinical data are preserved.
+
+Native-only source checks, 2026-12-07:
+
+- Remote TypeScript, ESLint, all 9 unit tests, 24 licensed UI-source checks,
+  production federation build and emitted reference/license checks passed.
+  Log: `artifacts/frontend/native-default-validation.log`.
+- The served remote entry matched the alternate candidate after promotion;
+  previous distributions and their hashed assets were retained. Checkpoint:
+  `artifacts/frontend/native-promotion.json`.
+- The separately committed generic host category correction
+  `69f128921c3bfd7c0558dfe08d1635b0dae9441f` passed 53 host unit tests,
+  TypeScript, changed-file lint and an alternate production build. Logs:
+  `artifacts/frontend/native-category-{unit,typecheck,eslint,build}.log`.
+- These checks do not prove native clinical order/report/image behavior. The
+  actual native browser journey owns that evidence; previous videos and
+  independent worklist/report captures describe the earlier interface.
+
 Local synthetic environment, 2026-12-04. The host is CARE FE at
 `ce84840af1d125808d0f202285c530648d00da0b` plus the two ordered generic patches in
 `host-changes/care_fe/series.json`. No released-host compatibility or clinical
 certification is claimed.
 
-| Check | Observed result | Evidence |
-|---|---|---|
-| Remote TypeScript | Passed | `artifacts/frontend/validation-final-recovery.log` |
-| Remote ESLint | Passed | Same log |
-| URL, DICOM date and server-error unit checks | 4 passed | Same log |
-| Remote production federation build | Passed; explicit emitted CSS/module references verified | Same log, `scripts/verify-build.mjs` |
-| Host TypeScript after both patches | Passed | `artifacts/frontend/host-typecheck-final.log` |
-| Host unit suite | 46 passed, including 4 new regressions | Actual command stdout; patch README records command |
-| Host production build | Passed; upstream large-chunk warnings | Actual command stdout; build duration 24.98 seconds after telemetry patch |
-| Real CARE login and worklist | Passed, six real authorized synthetic orders | `artifacts/integration/care-worklist.png` |
-| Actual core report and scoped images together | Rendered preliminary CARE report beside pixel-validated synthetic CT | `artifacts/integration/care-report-workspace.png` |
-| Actual scoped study viewer | Nonuniform synthetic CT pixels validated using the integrated test's `rendered_canvas` helper | `artifacts/integration/care-study-viewer.png` |
-| 390px worklist | No document overflow, no browser page errors; table scrolls within its own container | `artifacts/integration/care-worklist-mobile.png` |
-| Reconciliation and operations | Real authorized API queries rendered without alerts or page errors | `artifacts/integration/care-reconciliation.png`, `care-admin.png` |
+| Check                                         | Observed result                                                                               | Evidence                                                                  |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Remote TypeScript                             | Passed                                                                                        | `artifacts/frontend/validation-final-recovery.log`                        |
+| Remote ESLint                                 | Passed                                                                                        | Same log                                                                  |
+| URL, DICOM date and server-error unit checks  | 4 passed                                                                                      | Same log                                                                  |
+| Remote production federation build            | Passed; explicit emitted CSS/module references verified                                       | Same log, `scripts/verify-build.mjs`                                      |
+| Host TypeScript after both patches            | Passed                                                                                        | `artifacts/frontend/host-typecheck-final.log`                             |
+| Host unit suite                               | 46 passed, including 4 new regressions                                                        | Actual command stdout; patch README records command                       |
+| Host production build                         | Passed; upstream large-chunk warnings                                                         | Actual command stdout; build duration 24.98 seconds after telemetry patch |
+| Real CARE login and worklist                  | Passed, six real authorized synthetic orders                                                  | `artifacts/integration/care-worklist.png`                                 |
+| Actual core report and scoped images together | Rendered preliminary CARE report beside pixel-validated synthetic CT                          | `artifacts/integration/care-report-workspace.png`                         |
+| Actual scoped study viewer                    | Nonuniform synthetic CT pixels validated using the integrated test's `rendered_canvas` helper | `artifacts/integration/care-study-viewer.png`                             |
+| 390px worklist                                | No document overflow, no browser page errors; table scrolls within its own container          | `artifacts/integration/care-worklist-mobile.png`                          |
+| Reconciliation and operations                 | Real authorized API queries rendered without alerts or page errors                            | `artifacts/integration/care-reconciliation.png`, `care-admin.png`         |
 
 These screenshots are read-only observations. They do not establish that schedule,
 assignment, transition, QC, legal hold, report finalization or amendment actions

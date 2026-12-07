@@ -86,6 +86,62 @@
   --color-primary-900: var(--primary-900);
   --color-primary-950: var(--primary-950);
 }
+.ci-native-action {
+  display: inline-flex;
+  align-items: center;
+  margin-block: 0.25rem;
+}
+.ci-native-dialog {
+  width: calc(100vw - 2rem);
+  max-width: 90rem;
+  max-height: calc(100dvh - 2rem);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ci-native-body {
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 1rem;
+}
+.ci-native-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.ci-native-viewer {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ci-native-viewer-toolbar {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.75rem;
+  background: var(--background);
+}
+.ci-native-viewer iframe {
+  display: block;
+  width: 100%;
+  height: clamp(24rem, 58dvh, 48rem);
+  border: 0;
+  background: #171717;
+}
+@media (max-width: 640px) {
+  .ci-native-dialog {
+    width: calc(100vw - 1rem);
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: 1rem;
+  }
+  .ci-native-viewer iframe {
+    height: 60dvh;
+  }
+}
 .ci-root {
   color: var(--foreground);
   font-family: inherit;

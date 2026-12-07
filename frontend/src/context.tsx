@@ -20,7 +20,13 @@ const ImagingContext = createContext<{ key: string[]; config?: Config }>({
   key: [],
 });
 
-export function ImagingProvider({ children }: { children: ReactNode }) {
+export function ImagingProvider({
+  children,
+  compact = false,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+}) {
   const auth = useContext(window.AuthUserContext ?? EmptyAuth);
   const key = [
     "care_imaging",
@@ -50,12 +56,20 @@ export function ImagingProvider({ children }: { children: ReactNode }) {
       }}
     >
       {config.error ? (
-        <div className="ci-error" role="alert">
+        <div
+          className={compact ? "text-sm text-destructive" : "ci-error"}
+          role="alert"
+        >
           {config.error.message}
         </div>
       ) : config.isLoading ? (
-        <div className="ci-empty" role="status">
-          {i18n.t("Loading imaging workspace…", { ns: "care_imaging_fe" })}
+        <div
+          className={compact ? "text-sm text-muted-foreground" : "ci-empty"}
+          role="status"
+        >
+          {i18n.t(compact ? "Loading images…" : "Loading imaging workspace…", {
+            ns: "care_imaging_fe",
+          })}
         </div>
       ) : (
         children

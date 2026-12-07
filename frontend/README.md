@@ -2,7 +2,7 @@
 
 Builds an ESM federation remote exposing `./manifest` as `care_imaging_fe`, using
 the actual contract of CARE FE `ce84840af1d125808d0f202285c530648d00da0b` plus the
-separate generic ServiceRequestActions patch. It is installed within CARE, not a
+separate generic patches recorded in `host-changes/care_fe/series.json`. It is installed within CARE, not a
 standalone clinical application. Released-host compatibility is not claimed.
 
 ```sh
@@ -19,17 +19,39 @@ in the isolated host with
 `REACT_ENABLED_APPS=care/care_imaging_fe@/plugs/care_imaging_fe/assets/remoteEntry.js`.
 Keep CARE_API_URL same origin for the authorized viewer HttpOnly cookie.
 
-Routes begin `/facility/:facilityId/imaging`; technician, radiologist, studies,
-reporting, reconciliation and operations all use real backend APIs. Import remains
-receiving until explicit completeness review; QC is a separate workflow action.
-Viewer launches a server-minted study session at `/imaging-viewer/`; its ID in the
-URL is not the cookie credential. Expiry renewal repeats CARE authorization.
+The default manifest contributes only `ServiceRequestActions`: **View images** in
+the native CARE order header, before, during and after report creation. The
+singular report-form slot disappears after the last report is finalized, so the
+existing generic order-level slot preserves image access without duplicates.
+CARE owns its service worklist, clinical
+order, report creation, rich-text editor, observations and report review. The
+remote registers no navigation, independent worklist, report editor or routes.
 
-Clinical reports use CARE DiagnosticReport APIs and preserve category, code and
-note on updates. Plain text conclusions are supported; structured observations
-remain in core's existing report workflow. Finalization records actor/time and
-locks content; an amendment creates a new preliminary version. Digital signature,
-clinical certification and critical finding acknowledgement are not claimed.
+The action resolves images using the authorized native ServiceRequest UUID at
+`/api/care_imaging/native/service-requests/{id}/images/`. One available study opens
+directly; multiple studies have an explicit chooser. Empty, receiving and
+quarantined acquisitions remain visible without implying successful receipt.
+Viewer sessions use the existing authorized `/studies/{id}/viewer-sessions/`
+endpoint and same-origin `/imaging-viewer/` gateway. Closing the dialog or ending
+the session revokes the grant; expiry renewal repeats CARE authorization.
+
+Procedure association is secondary and does not gate image access. Only native
+Procedure records from the same authorized encounter can be selected. **Record
+procedure in CARE** opens the existing native Procedure questionnaire in a new
+tab, preserving the report draft. Refresh the choices after recording. Missing
+encounter context is shown explicitly; the plugin does not invent an encounter,
+Procedure lifecycle or custom Procedure editor. Clinical status remains in CARE.
+
+The separate generic host report-category correction uses actual ServiceRequest
+classification: imaging reports use `RAD`, laboratory uses `LAB`. A valid native
+ActivityDefinition report-code or observation configuration is still required to
+show CARE's report-creation controls. This remote does not create fake report
+codes, specimens or observations to bypass that gate.
+
+Historical `App`, worklist and custom report-editor source is preserved, with its
+former manifest in `src/legacyManifest.tsx`; it is not exported by the federation
+entry or registered in the default product. Previous dated validation describes
+that older surface and is not proof of the native-only workflow.
 
 No image data, viewer tokens, or report drafts are persisted by this remote in
 localStorage or service worker caches. The existing CARE JWT is read according to
@@ -45,7 +67,7 @@ Vite 8, because Rolldown minification changes the quote syntax before its CSS
 reference pass. `scripts/verify-build.mjs` rejects unresolved CSS/module markers.
 This uses the official plugin and build configuration without patching output.
 
-Observed actual-host smoke: real CARE login, six authorized orders, embedded
+Historical actual-host smoke: real CARE login, six authorized orders, embedded
 viewer with nonuniform synthetic CT pixel validation, and 390px worklist with no
 document overflow or page errors. Captures are under ignored artifacts/integration.
 The report workspace also rendered a real preliminary CARE report beside the
@@ -60,14 +82,8 @@ viewer-session, device and archive-health clients use generated schema aliases;
 clinical view models and the inspected core DiagnosticReport contract are typed
 explicitly. This is not a claim that all caller code is generated.
 
-The existing PatientHomeActions slot links to a real patient imaging history
-route. The `care_imaging_fe.studies` encounter widget explicitly opts into patient
-history and can be placed using CARE workspace configuration; all study queries
-still pass through the backend permission checks.
-
-The actual CARE plugin now composes the licensed host CARE UI implementation:
-line tabs, Frame worklists, Card surfaces, Select/FilterSelect, fields and labels,
-InputGroup, Dialog/AlertDialog, typography and empty/error states. The remote
+The native action composes the licensed host CARE UI implementation: Button,
+Dialog, Select, labels, status badges and empty/error states. The remote
 inherits host Figtree, Geist Mono and semantic light/dark/accessibility tokens.
 It adds no global preflight, font bundle or separate imaging theme. The official
 CARE UI site is the design reference; its documentation website is not copied.
