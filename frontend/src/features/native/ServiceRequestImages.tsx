@@ -56,7 +56,10 @@ export function ServiceRequestImages({
   const images = useImagingQuery<NativeRequestImages>(
     `native/service-requests/${segment(serviceRequestId)}/images/`,
   );
-  if (images.error instanceof ImagingAPIError && images.error.status === 404)
+  if (
+    images.isPending ||
+    (images.error instanceof ImagingAPIError && images.error.status === 404)
+  )
     return null;
   return (
     <div className="ci-native-action">
