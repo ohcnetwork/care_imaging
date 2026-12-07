@@ -18,10 +18,11 @@ from django.test import override_settings
 from django.utils import timezone
 from model_bakery import baker
 from pydicom import dcmread
+from rest_framework.exceptions import ValidationError
 
 from care.emr.models import ActivityDefinition
 from care.utils.tests.base import CareAPITestBase
-from care_imaging.ingestion import ingest_file
+from care_imaging.ingestion import ingest_file, resolve_case
 from care_imaging.models import (
     ImagingStudy,
     ImagingUploadSpool,
@@ -239,3 +240,23 @@ class NativeIngestionScopeTests(CareAPITestBase):
         self.assertIsNotNone(original.hidden_at)
         self.assertEqual(original.availability, "available")
         self.assertFalse(StudyClinicalLink.objects.exists())
+
+    def test_protected_study_cannot_restore_through_generic_reconciliation(self):
+        original = self.existing_study()
+        original.availability = "archived-hidden"
+        original.hidden_at = timezone.now()
+        original.save()
+        ingest = self.upload()
+        case = ReconciliationCase.objects.get(ingest=ingest)
+        self.assertEqual(case.kind, "existing_study_review")
+        with self.assertRaises(ValidationError):
+            resolve_case(
+                case,
+                None,
+                self.actor,
+                "This must not bypass the dedicated existing-study restore policy",
+                patient=self.patient,
+            )
+        original.refresh_from_db()
+        self.assertEqual(original.availability, "archived-hidden")
+        self.assertIsNotNone(original.hidden_at)

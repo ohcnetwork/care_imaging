@@ -892,6 +892,7 @@ def resolve_case(case, order, actor, reason, *, patient=None):
         "malformed",
         "patient_conflict",
         "facility_conflict",
+        "existing_study_review",
     }:
         raise ValidationError(
             "This conflict cannot be linked automatically; original remains retained for investigation"
