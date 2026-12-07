@@ -75,9 +75,32 @@ edge/.venv/bin/python edge/tests/care_relay.py \
   --output artifacts/native-flow/relay.json
 ```
 
-The fixture and output must be newly prepared for the isolated synthetic runtime; the command refuses existing results. It leaves the native ServiceRequest active for the separate clinician Procedure/report/viewer test. Full private logs and originals stay under ignored `artifacts/`. Runtime observations are recorded only after execution.
+The fixture and output must be newly prepared for the isolated synthetic runtime; the command refuses existing results. It leaves the native ServiceRequest active for the separate clinician Procedure/report/viewer test. Full private logs and originals stay under ignored `artifacts/`. Runtime observations are recorded only after execution; [the sanitized middleware evidence](docs/native-middleware-evidence.json) separates real network checks from injected local fault tests.
 
 The executed 2026-12-07 native run pulled the active generated ServiceRequest, excluded draft/revoked/do-not-perform siblings, accepted 16 CT instances through real upstream C-STORE and automatically obtained 16 matching SHA256/size receipts. Every ingestion was archived, with one study and no MWL/MPPS enabled. The ServiceRequest remained active for the clinician journey. The private result is `artifacts/native/relay-a.json`; it includes exact instance receipts and the unattended worker log path. The first attempt found the task-local receiver stopped; its failed log was preserved, the same receiver volume was restarted, and the successful second attempt is recorded separately. This is generated-data software evidence, not physical equipment qualification.
+
+The independent real readmission case first pointed its isolated test process at a closed loopback archive port. The actual device API returned 503 and retained the failed ingestion and original. Reposting the same original/key after restoring that test process's trusted archive endpoint automatically reused the same ingestion and produced a real verified Orthanc receipt; a third replay reused that receipt. No operator retry route was called, and no ImagingOrder or ProcedureStep was created. The one test ran in its own PostgreSQL test database; the running CARE applications were unchanged. This closes the earlier native transient-admission gap described in the historical profile, without claiming power-loss recovery.
+
+## Optional native DICOM modality worklist
+
+The default pull cache correlates acquisitions; it is not itself a scanner-facing DICOM worklist endpoint. If the scanner needs standard MWL C-FIND, install the package's `protocols` extra and enable publication plus the guarded listener in the same middleware configuration:
+
+```json
+{
+  "publish_mwl": true,
+  "mwl_host": "127.0.0.1",
+  "mwl_port": 4244,
+  "mwl_aet": "CARE_WORKLIST",
+  "mwl_allowed_aets": ["CARE_SYNTH"],
+  "mwl_allowed_cidrs": ["127.0.0.1/32"],
+  "upstream_dicom_host": "127.0.0.1",
+  "upstream_dicom_port": 4243
+}
+```
+
+These are the tested loopback settings to add to a base configuration already enrolled for station `CARE_SYNTH`. A facility deployment must bind its approved isolated interface and actual modality AE/network. AE title alone is not authentication. Enable official upstream Orthanc Worklists 1.0.0 and restrict its direct worklist access to the middleware's private upstream caller; modalities must use the guarded listener. The listener enforces expiry, station and managed native-request membership while upstream Orthanc handles standard matching. No separate service or clinical database is added.
+
+`edge/tests/native_mwl.py` exercised this optional path against the first retained active native fixture: actual C-FIND returned exactly one row with the expected patient ID, trusted issuer, accession, Study UID and station; a wrong-station query returned 0xA900. All 51 existing local original hashes and sizes remained unchanged. The owned listener was stopped and only its newly created test worklist row was removed. This validates the declared synthetic transaction, not a physical scanner or a full MWL conformance statement.
 
 ## Optional protocols and remaining gates
 

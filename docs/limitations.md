@@ -3,6 +3,22 @@
 This describes the local implementation. Historical M0 documents retain findings
 at that time; current patches and executed tests supersede their resolved gates.
 
+## Native workflow simplification
+
+The default product now targets CARE's existing ServiceRequest, Procedure and
+DiagnosticReport screens (ADR 0009). Earlier videos, screenshots, workflow
+benchmarks and test totals describe the previous custom workflow. They must not
+be cited as proof of the simplified native UI or middleware recovery behavior.
+The new [native evidence](evidence/native-care-local.json) records the actual
+16-instance unattended transfer and fresh 24-check CARE browser journey. These
+results do not establish the broader clinical/production gates below.
+
+Native Procedure has no core ServiceRequest/basedOn field. Imaging's explicit
+technical association validates patient and encounter; it does not invent a core
+relationship or clinical performance event. CARE's Procedure form and native
+report creation require a real encounter. The native FE does not yet expose an
+amendment authoring action despite the reviewed backend amendment support.
+
 ## Clinical scope
 
 - The accepted input profile is generated single-frame uncompressed Explicit VR
@@ -64,10 +80,12 @@ at that time; current patches and executed tests supersede their resolved gates.
   supervised downtime remain gates. Upstream Orthanc's different-byte duplicate
   SOP acknowledgment needs a received-instance conflict filter for complete
   modality custody; central manual ingestion rejects such conflicts.
-- A failed central ingestion remains failed under the same idempotency key.
-  The edge retains its original and queue entry, but this case requires an
-  authorized operator retry before the same device transfer receives a verified
-  receipt. Automatic edge backoff is not automatic central readmission.
+- The historical custom-order path requires an authorized operator retry for a
+  failed central ingestion. Native ServiceRequest intake adds scoped automatic
+  readmission of recoverable failures under the same key. Conflicts and invalid
+  identity remain exceptions; source originals are retained. Its new test and
+  runtime evidence must be assessed separately from the historical capacity
+  recovery experiment.
 - Helm checks validate templates, not Kubernetes/CNI enforcement, non-root image
   operation, capacity or production upgrades. The chart rejects production mode.
 - The Cloud API uses Django's development server behind a user-owned ingress.

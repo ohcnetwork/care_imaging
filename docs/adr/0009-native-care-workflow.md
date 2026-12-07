@@ -58,9 +58,12 @@ Any subsequent generic changes are recorded separately in host patch manifests.
    existing procedure form and may associate the actual same-patient,
    same-encounter record. Upload does not create or complete a Procedure.
 4. Native DiagnosticReport is the sole report editor and authority. The default
-   frontend contributes View images in its real ServiceRequest action slot,
-   using CARE UI components. No independent imaging worklist/navigation or
-   report authoring screen is part of the default manifest.
+   frontend contributes View images in the separately reviewed generic
+   `ServiceRequestActions` order-header slot, using CARE UI components. This
+   keeps one button available before, during and after report finalization.
+   The existing singular draft/creation slot disappears once the sole coded
+   report is final, so it is insufficient for continued access. No independent
+   imaging worklist/navigation or report editor is in the default manifest.
 5. Keep private Orthanc, scoped HttpOnly viewer grants, authorized DICOMweb,
    tenant-separated deployments, validated input limits and durable receipt
    checks. Simpler staff workflow does not weaken these boundaries.

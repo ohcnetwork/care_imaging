@@ -6,6 +6,15 @@ deployment tool. It never calls CARE's plugin installer, changes an existing
 deployment's plugin list, resets databases, deletes volumes, resets Git edits,
 publishes artifacts or opens public archive ports.
 
+The current frontend defaults to CARE's native ServiceRequest/report workflow,
+with one image action. Historical custom worklists are retained in source but
+are not registered. The prepared synthetic host now has an explicit trusted
+patient issuer per deployment, and native order modality is configured through
+the private tenant-bound protocol file. See the
+[native journey guide](../../tests/e2e/native-workflow.md) and
+[middleware setup](../../edge/README.md). Existing seed records are preserved;
+this change does not rerun or reset them.
+
 ```sh
 bash scripts/integration.sh setup
 bash scripts/integration.sh up

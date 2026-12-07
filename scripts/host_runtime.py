@@ -89,6 +89,9 @@ def start():
             "CARE_IMAGING_PROTOCOLS_FILE": str(
                 root / "artifacts/integration" / f"protocols-{suffix}.json"
             ),
+            # Trusted deployment configuration for the synthetic modality
+            # worklist. This issuer is never accepted from a browser header.
+            "CARE_IMAGING_PATIENT_ID_ISSUER": f"CARE-SYNTHETIC-{suffix.upper()}",
         }
     )
     runtime = root / "artifacts/runtime"

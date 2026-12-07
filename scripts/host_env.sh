@@ -2,6 +2,12 @@
 # Source this only for the isolated synthetic local integration worktree.
 export CARE_HOST_DIR="${CARE_HOST_DIR:-/workspace/integration/care}"
 export CARE_IMAGING_TENANT="${CARE_IMAGING_TENANT:-synthetic-a}"
+export CARE_IMAGING_TENANT_ID="$CARE_IMAGING_TENANT"
+if [[ "$CARE_IMAGING_TENANT" == "synthetic-b" ]]; then
+  export CARE_IMAGING_PATIENT_ID_ISSUER=CARE-SYNTHETIC-B
+else
+  export CARE_IMAGING_PATIENT_ID_ISSUER=CARE-SYNTHETIC-A
+fi
 if [[ "$CARE_IMAGING_TENANT" == "synthetic-b" ]]; then
   export DATABASE_URL="${DATABASE_URL:-postgres://care_imaging_b_app:synthetic_b_only@127.0.0.1:55432/care_imaging_b}"
   export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:56379/2}"

@@ -1,92 +1,77 @@
 # CARE Imaging
 
-A new imaging workflow running inside the real CARE frontend and backend, with
-private Orthanc archives and a configured upstream OHIF workstation. The local
-preview contains generated synthetic data only.
+A small imaging integration for CARE: a facility middleware transfers acquisitions,
+and clinicians use CARE's existing orders, procedures and reports.
 
-The implemented workflow covers catalogue orders/accessions, technician and
-radiologist worklists, scheduling, DICOM import, identity reconciliation,
-acquisition review, QC, viewing, CARE report finalization and separate amendments.
-Unordered imports can be reconciled directly to an authorized patient without
-creating an artificial ServiceRequest.
+```mermaid
+flowchart LR
+    M[Modality] --> E[Facility middleware]
+    C[CARE service requests] -->|Worklist| E
+    E -->|Automatic original upload| A[Private Orthanc archive]
+    A --> V[Scoped OHIF viewer]
+    V --> R[CARE report workspace]
+```
 
-For this prepared workspace:
+The default frontend adds **View images** to CARE's native service-request/report
+flow. CARE's ActivityDefinition remains the requested procedure, native Procedure
+records performed activity, and DiagnosticReport remains the report authority.
+There is no separate imaging worklist or report editor in the default manifest.
+Staff use CARE's existing procedure form; uploading images never marks a
+procedure completed.
+
+The middleware is a single Linux process with one private configuration and a
+durable local queue. It pulls eligible orders in configured CARE locations,
+keeps a scoped worklist cache and automatically uploads acquired originals.
+DICOM modality worklist publication is an explicitly configured option.
+Setup and genuine identity/content conflicts need operator attention;
+routine matched acquisitions do not need manual upload or a second order.
+[Middleware setup and commands](edge/README.md).
+
+Private Orthanc owns original DICOM and its detailed index. The backend stores
+technical clinical links and verified receipts, then authorizes short-lived
+study-scoped OHIF sessions. Browsers receive neither archive administration
+credentials nor arbitrary archive URLs. Existing data and the historical custom
+workflow are preserved without destructive migrations.
+
+## Local development
+
+This workspace's generated synthetic preview runs inside actual CARE backend and
+frontend hosts. It is not a production deployment.
 
 ```sh
 bash scripts/integration.sh status
 bash scripts/integration.sh up
 ```
 
-The private Cloud preview serves CARE on port 3000; the local entry is
-`http://127.0.0.1:3000/imaging`. Demo sign-in and resource IDs are in the private
-`artifacts/integration/seed-a.json`. Generated demo and archive credentials stay
-in ignored private artifacts; the disposable local database profile has explicit
-synthetic development credentials.
-[Setup and safety checks](docs/runbooks/integration.md) describe the full component
-sequence and `bash scripts/integration.sh setup`. Prepared-runtime replay and
-component builds have been exercised; a clean-machine full bootstrap is unverified.
+Sign-in details and generated resource IDs stay in ignored private
+`artifacts/integration/seed-a.json`. The private Cloud preview uses port 3000.
+[Local orchestration](docs/runbooks/integration.md) describes setup, isolated
+hosts, private archive resources and safety checks. A complete clean-machine
+bootstrap remains unverified.
 
-| Component | Implemented behavior |
+## Scope and evidence
+
+The declared input profile is single-frame Explicit VR Little Endian, 16-bit
+MONOCHROME2 CT. Upstream OHIF 3.13.18 and Cornerstone 5.6.8 provide stack viewing
+and guarded MPR. Other modalities, compressed/multiframe data and persisted
+measurements need separate validation. No AI service is required.
+
+| Reference | Purpose |
 |---|---|
-| Backend | Independent Python package, `/api/care_imaging/`, actual CARE authorization and clinical resources |
-| Frontend | `care_imaging_fe` ESM federation artifact, CARE chrome/primitives/localization, patient/encounter/order entry points |
-| Workflow | Active clinical orders, idempotent accession creation, separate fulfillment/availability/report states, STAT sorting, assignment, schedule conflict checks |
-| Ingestion | Bounded spool, original checksums/readback receipts, issuer/identity review, conflicting-SOP quarantine, late-image grant/QC invalidation, cancellation/idempotency guards |
-| Viewer | Short HttpOnly study grants, per-request membership checks, rewritten metadata links, internal Nginx streaming, CSP and expiry/revocation cleanup |
-| Reporting | Core DiagnosticReport authority, protected final content/source provenance, explicit versioned amendments and QC/available-study gates |
-| Storage | Orthanc 1.13.1, DICOMweb 1.24, PostgreSQL index 5.0, S3 plugin 2.5.4; maintained SeaweedFS 4.56 local profile |
-| Optional edge | Linux queue/relay, scoped device credentials, actual C-ECHO/C-STORE/MWL/Storage Commitment/MPPS and fail-closed worklist lease proofs |
-| Operations | Encrypted consistent backup and isolated restore drill, guarded archive Helm templates, dependency/notice evidence |
+| [Native workflow decision](docs/adr/0009-native-care-workflow.md) | Exact host contracts, simplification and genuine gaps |
+| [Native implementation review](docs/native-care-review.md) | Actual 16-file automatic transfer, CARE reporting/viewer journey and verification |
+| [Host patch bundles](host-changes/) | Separately reviewable generic CARE/backend/frontend changes |
+| [Decision log](docs/decision-log.md) | Decisions and corrected assumptions |
+| [Limitations](docs/limitations.md) | Current validation and release boundaries |
+| [Historical implementation evidence](docs/implementation-review.md) | Earlier custom-workflow tests, screenshots and measurements |
+| [Viewer/storage selection](docs/upstream-current-selection.md) | Pinned official upstream artifacts and boundaries |
+| [License and notices](NOTICE) | New MIT code and separate upstream obligations |
 
-The image profile is single-frame Explicit VR Little Endian, 16-bit MONOCHROME2 CT
-with required geometry. Upstream OHIF 3.13.18 / Cornerstone 5.6.8 supply stack
-viewing and guarded MPR. MPR rejects incomplete/nonuniform series and decoded
-volumes over 128 MiB. Length annotations are temporary. Other modalities,
-compressed/multiframe data, persisted SR/SEG measurements and clinical calibration
-need separate validated profiles. Unsupported ingestion is rejected explicitly.
+The fresh native browser journey passed all 24 checks, including actual OHIF
+rendering, native report save/approval, immutable final content and clinical
+request completion. [Dated evidence and media hashes](docs/evidence/native-care-local.json).
 
-The maintained viewer uses upstream app/core/UI with supported custom packaging
-and a new CARE mode/extension. Its frozen installed graph excludes AI packages;
-upstream runtime source is unchanged. [Viewer evidence](docs/upstream-current-selection.md).
-
-The imaging screens use CARE UI's licensed host components, semantic theme and
-typography. The viewer uses matching dark chrome and self-hosted licensed fonts.
-The fourth generic frontend patch shares the official React store adapters needed
-by these components. [Design and sharing decision](docs/adr/0008-care-ui-and-react-sharing.md).
-
-| Review/evidence | Location |
-|---|---|
-| Exact host bases and generic core changes | [CARE patches](host-changes/care/README.md), [FE patches](host-changes/care_fe/README.md), their `series.json` files |
-| Actual clinical browser journey | [Ordered workflow](tests/e2e/integrated_workflow.py), [unordered workflow](tests/e2e/unordered_import.py), ignored result/screenshot artifacts |
-| API/gateway/tenant/concurrency attacks | [Tests](tests/security/), [findings](docs/security/implementation-findings.md) |
-| API and client contract | [OpenAPI](contracts/openapi.yaml), [generated types](frontend/src/api/generated.ts) |
-| Frontend checks | [Validation](frontend/VALIDATION.md) |
-| Provider review | [Maintenance decision](docs/adr/0005-object-store-maintenance.md), [storage validation](docs/adr/0006-synthetic-maintained-storage-validation.md), [runbook](docs/runbooks/archive-storage.md) |
-| Backup/recovery | [Current SeaweedFS restore](docs/runbooks/seaweed-restore.md), [historical profile](docs/runbooks/restore.md) |
-| Kubernetes scope | [Chart](deploy/helm/tenant-archive/README.md) |
-| Historical discovery | [M0](docs/m0-report.md) |
-| Current rollout boundaries | [Limitations](docs/limitations.md) |
-| Final review and evidence index | [Integrated build](docs/implementation-review.md) |
-| Executed interoperability profile | [Current profile](docs/conformance/current-profile.md) |
-
-Two separately configured CARE deployments deliberately collide on user/patient,
-accession and DICOM identifiers while using distinct databases, signing keys and
-archives. No shared-runtime tenant database routing is claimed. Shared development
-OS/Redis infrastructure is not a production identity boundary.
-
-The validated CT catalogue is an explicit, tenant-bound ActivityDefinition map.
-Other imaging activities show an unconfigured protocol and cannot be imported,
-scheduled or sent to a modality by inferring CT from their classification/title.
-Ordinary viewer grants allow scoped viewing, with original DICOM export denied.
-
-MinIO is retained only as a historical compatibility fixture: its community
-repository is archived. The maintained profile and guarded synthetic copy preserve
-the original source objects and verified CARE receipts/links. No existing user
-clinical data or pre-existing imaging plugin was migrated.
-
-The source and separate host patch bundles are reviewable independently of any
-clinical deployment. Publishing this repository does not deploy CARE or its
-archive/viewer components. Clinical rollout requires the remaining validation
-and operational decisions. New code is MIT; upstream artifacts retain
-their licenses and distribution obligations. The excluded radiology repositories
-are neither sources nor dependencies.
+Two separately configured CARE deployments have independent databases, keys,
+archives, index databases, buckets and credentials. Shared-runtime tenant routing
+is not claimed. Existing clinical deployments, plugins and patient data remain
+untouched. No excluded radiology repository is a source or dependency.

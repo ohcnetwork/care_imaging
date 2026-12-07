@@ -1,0 +1,147 @@
+{
+  "timestamp_utc": "2026-12-07T09:40:38.925979+00:00",
+  "scope": "Generated-data native CARE workflow; no production deployment or clinical conformance claim",
+  "host": {
+    "care_base": "cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0",
+    "care_integration": "da120d0dacf81c354d09d23acf4ae939ab8c97fb",
+    "frontend_base": "ce84840af1d125808d0f202285c530648d00da0b",
+    "frontend_integration": "69f128921c3bfd7c0558dfe08d1635b0dae9441f"
+  },
+  "backend_package": {
+    "status": "passed",
+    "wheel": "artifacts/native/backend-dist-final/care_imaging-0.1.0-py3-none-any.whl",
+    "sha256": "5e3cae43b90d5eb4299cb0afb34d07fd5aa400248cd820ce85564c412a96577a",
+    "all_packaged_source_matches_current_tree": true,
+    "package_and_native_policy_tests": 74,
+    "seconds": 22.443,
+    "log": "artifacts/native/backend-final-wheel-and-policy.log"
+  },
+  "retained_security": {
+    "passed": 46,
+    "seconds": 16.25,
+    "real_archive": true
+  },
+  "frontend": {
+    "remote_tests": 9,
+    "host_tests": 53,
+    "served_remote_sha256": "85fc27608772312a48940a1214b065b5f123ae5a0ca74662b1c84604781312e9",
+    "typecheck_lint_build_passed": true,
+    "production_npm_audit_vulnerabilities": 0
+  },
+  "middleware": {
+    "base_fault_tests": 7,
+    "base_omits_pynetdicom": true,
+    "automatic_c_store_instances": 16,
+    "all_receipt_hashes_and_sizes_verified": true,
+    "real_same_key_archive_recovery_passed": true,
+    "actual_optional_native_c_find_passed": true,
+    "details": "edge/docs/native-middleware-evidence.json"
+  },
+  "browser": {
+    "passed": true,
+    "fresh_run_no_resume": true,
+    "checks": {
+      "other_deployment_token_and_native_request_reference_denied": true,
+      "durably_received_native_request_study_available": true,
+      "upload_did_not_complete_native_procedure": true,
+      "wrong_patient_and_encounter_procedure_links_denied": true,
+      "anonymous_native_images_denied": true,
+      "core_procedure_documented_by_authorized_clinician": true,
+      "native_service_request_and_first_report_ui_reused": true,
+      "native_procedure_link_confirmed_from_actual_core_record": true,
+      "real_ohif_rendered_synthetic_dicom": true,
+      "viewer_launch_has_no_dicom_uid_or_access_token": true,
+      "closing_viewer_revoked_its_grant": true,
+      "unsaved_core_report_draft_preserved_across_viewer": true,
+      "viewer_close_restored_keyboard_focus": true,
+      "core_report_radiology_category_and_real_code_verified": true,
+      "core_report_draft_saved_without_custom_editor": true,
+      "native_report_review_and_finalization_completed": true,
+      "no_fake_laboratory_observations": true,
+      "single_native_image_action_remains_after_final_report": true,
+      "final_native_report_content_immutable": true,
+      "native_clinical_completion_removes_request_from_worklist": true,
+      "completed_native_request_keeps_image_access": true,
+      "actual_authorized_frame_retrieval": true,
+      "no_external_browser_requests": true,
+      "no_uncaught_browser_errors": true
+    },
+    "browser_version": "156.0.8078.79",
+    "frame_response_count": 2,
+    "external_browser_requests": 0,
+    "uncaught_browser_errors": 0,
+    "raw_result_sha256": "459d9e8ba3b38f8cfc2e92014e1a55b04b8a805a1abc6a5ba89ab6331cb4ee27"
+  },
+  "clinical_readback": {
+    "legacy_workflow_counts_unchanged": true,
+    "native_procedure_status": "completed",
+    "native_request_status": "completed",
+    "native_final_report_category": {
+      "code": "RAD",
+      "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+      "display": "Radiology"
+    },
+    "final_source_receipt_counts": [
+      16
+    ],
+    "report_study_link_count": 1,
+    "final_source_snapshots_present": true
+  },
+  "tenant_isolation": {
+    "timestamp_utc": "2026-12-07T09:39:03.338905+00:00",
+    "scope": "Two actual isolated CARE processes/databases/archives and private streaming ingresses; synthetic identifiers collide",
+    "collisions": [
+      "user_external_id",
+      "patient_external_id",
+      "accession",
+      "StudyInstanceUID",
+      "SeriesInstanceUID",
+      "SOPInstanceUID"
+    ],
+    "concurrent_request_journeys": 10,
+    "tests_run": 7,
+    "failures": 0,
+    "errors": 0,
+    "passed": true,
+    "elapsed_seconds": 3.462,
+    "credentials_in_evidence": false
+  },
+  "final_runtime_all_nine_components_healthy": true,
+  "media": {
+    "mp4": "artifacts/native/care-imaging-native.mp4",
+    "mp4_sha256": "dab523bc3bd8c60807d30bd1c89c08172548ed50ce3f1aea10dc7ab2231e3087",
+    "duration_seconds": 76.56,
+    "width": 1440,
+    "height": 1000,
+    "codec": "H.264/yuv420p",
+    "audio": false,
+    "captions": "artifacts/native/workflow-clean-final/video/walkthrough.vtt",
+    "source_webm_sha256": "48d7aa6e9daa29d86c80640380008b58d3dcbd1a613e697ab55df9c6523b88c3"
+  },
+  "logs_sha256": {
+    "artifacts/native/backend-final-wheel-and-policy.log": "7bd2b93d5089ff5121401478c653e1275e95575e64d6e97d0e5a16f805cef43f",
+    "artifacts/native-legacy-security-final.log": "08288bd6165ac9937bb6ba49ec48444b0b2953b48628d37317b31caa5f3246a3",
+    "artifacts/native/middleware-base-tests.log": "ac9dc3a2ff1cf2cabc28305de782377bfa4c32afc85d4e44de32e83eab3e7f92",
+    "artifacts/frontend/native-eligibility-validation.log": "ac1ccc03afbe3e4f1560b121a2b3a0dd1ff0a311bafe3c113625cd6d7f98b84b",
+    "artifacts/frontend/native-category-unit.log": "5ab1c119ecf4826ee3ec8a2e3ea826054aad113bd68177e4a14798f5dfe32ba5",
+    "artifacts/native/migration-check.log": "ba2fb76872c78fb9b806fbb05767a8e953ec30dc81608f2507f69e266943f5b4",
+    "artifacts/native/operations-final.log": "040a467516eda4782f0886e493a62eb66d6d551cf0283ec4e7743f78c69a8241",
+    "artifacts/native-discovery.log": "3605fb656cbdea9f513c52740fbf6b4d09aa6b51c3e633daf068fc0597b431d5",
+    "artifacts/native/retry-live-execution-attempt2.log": "05f41829c570aad2ec7acc79fd8242a87a8419d0b6b60a69f585052d5d4a8969",
+    "artifacts/native/tenants-final.log": "13551e55cb39da5560294f50c5a67add00cf6730be0848225ccb944ca2ddfa1d"
+  },
+  "retained_failed_runs": [
+    "stopped restored local receiver",
+    "missing Playwright cached binary; system Chromium used",
+    "invalid generated Encounter history/period; helper corrected",
+    "cold-load assertion timeout; bounded60s wait used",
+    "stale explicit-open/iframe-Escape test assumptions; real controls used",
+    "stock alertdialog/shortcut-name selectors and PATCH observer corrected"
+  ],
+  "limitations": [
+    "single-frame uncompressed CT validated profile only",
+    "separate CARE deployments per tenant; no shared-runtime tenant routing",
+    "no clinical calibration/equipment qualification/certification",
+    "production security/durability and clean-machine bootstrap gates remain"
+  ]
+}

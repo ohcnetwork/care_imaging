@@ -1,6 +1,6 @@
 # Historical edge laboratory profile — 2026-12-04
 
-This preserves the earlier protocol and legacy imaging-fulfillment observations. The native CARE middleware default introduced on 2026-12-07 supersedes its operational workflow. The original commands and result scopes belong to their dated commits and fixtures; they are not a claim about the new default. No historical source images or evidence were removed.
+This preserves the earlier protocol and legacy imaging-fulfillment observations. The native CARE middleware default introduced on 2026-12-07 supersedes its operational workflow. The original commands and result scopes belong to their dated commits and fixtures; they are not a claim about the new default. No historical source images or evidence were removed. The native default now automatically re-admits eligible failed transfers under the same key; the manual retry paragraph below describes the earlier legacy behavior.
 
 # CARE Imaging Linux edge
 
