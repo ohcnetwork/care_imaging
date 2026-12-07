@@ -101,3 +101,17 @@ f8abdaa924c162a44d69cafdafa28ff7513d91ef. Independent application of all four
 patches from the frozen base reproduced that tree. Final production build and
 real-browser provider identity/interaction evidence are recorded separately in
 the CARE UI phase validation.
+
+## Native diagnostic report category
+
+Apply `0005-native-report-category.patch` after the preceding four patches.
+Commit `69f128921c3bfd7c0558dfe08d1635b0dae9441f` passes the actual
+ServiceRequest category to native report creation. Imaging maps to the existing
+HL7 v2-0074 `RAD` section instead of the hardcoded `LAB`. Laboratory behavior
+and the existing fallback for other classifications remain unchanged. No new
+report editor or imaging dependency is added to core.
+
+All 53 host unit tests, including three category/prop regressions, TypeScript,
+changed-file ESLint and the separate candidate production build passed. Exact
+tree `f78d7d323bce32bba01911f61c898e5f2822c057` is recorded in `series.json`.
+Logs remain under ignored `artifacts/frontend/native-category-*.log`.
