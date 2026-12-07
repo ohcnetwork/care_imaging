@@ -46,17 +46,39 @@ class FrontendHostContractTests(unittest.TestCase):
         ):
             self.assertIn(contract, manifest)
 
-    def test_current_order_page_lacks_report_independent_action_mount(self):
-        """Gap FE-01: order-level launch must work before any report exists."""
+    def test_native_report_flow_has_image_action_before_first_report(self):
+        """The existing creation form already supports a thin image action."""
         order_page = source(
             "src/pages/Facility/services/serviceRequests/ServiceRequestShow.tsx"
         )
         report_item = source(
             "src/pages/Facility/services/serviceRequests/components/DiagnosticReportItem.tsx"
         )
+        create_form = source(
+            "src/pages/Facility/services/serviceRequests/components/CreateDiagnosticReportForm.tsx"
+        )
         self.assertNotIn("PLUGIN_Component", order_page)
-        self.assertIn('__name="ServiceRequestAction"', report_item)
-        self.assertIn("serviceRequestId={serviceRequestId}", report_item)
+        for action_host in (create_form, report_item):
+            self.assertIn('__name="ServiceRequestAction"', action_host)
+            self.assertIn("serviceRequestId={serviceRequestId}", action_host)
+
+    def test_base_report_creation_hardcodes_lab_category(self):
+        """Imaging needs a separately reviewed generic category correction."""
+        form = source(
+            "src/pages/Facility/services/serviceRequests/components/DiagnosticReportForm.tsx"
+        )
+        self.assertIn('code: "LAB"', form)
+        self.assertIn('display: "Laboratory"', form)
+
+    def test_native_procedure_has_no_service_request_relationship(self):
+        procedure = source("src/types/emr/procedure/procedure.ts")
+        api = source("src/types/emr/procedure/procedureApi.ts")
+        self.assertNotIn("service_request", procedure)
+        self.assertNotIn("based_on", procedure)
+        statuses = procedure.split("export const PROCEDURE_STATUS = [", 1)[1].split("]", 1)[0]
+        self.assertIn('"completed"', statuses)
+        self.assertNotIn('"in_progress"', statuses)
+        self.assertIn("/procedure/upsert/", api)
 
     def test_static_current_routes_preserve_core_precedence_and_staff_guard(self):
         routes = source("src/lib/router/pluginRoutes.tsx")

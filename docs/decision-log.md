@@ -38,6 +38,9 @@ remote PR or organization repository is created during this local deliverable.
 | D21 | User requested the official CARE UI design system | ADR 0008, pinned registry/token comparison, real CARE UI clinical/browser proofs | Reuse licensed host primitives and a separate generic React store-sharing patch; preserve clinical and rendering behavior |
 | D22 | The running synthetic hosts used fixed development signing defaults | Private-signing evidence, 16 focused checks, old-token rejection and fresh viewer access | Use persistent private per-tenant keys; revoke existing viewer grants during the one coordinated rotation; no clinical/password/storage migration |
 | D23 | User supplied `ohcnetwork/care_imaging` for the completed source | GitHub repository metadata verified empty, private and writable | Push verified source to `main` after the history/license audit; preserve the user's private visibility |
+| D24 | User narrowed the product to a lab-style middleware and native CARE order/procedure/report flow | ADR 0009, read-only lab connector `6e1ce9d`, actual native API/UI inspection | Default UI becomes a thin image action; preserve older code/data and security boundaries |
+| D25 | The original report creation form already mounts ServiceRequestAction before its first report | Corrected executable FE characterization of frozen `ce84840`; `CreateDiagnosticReportForm.tsx:55` | The broad M0 FE-01 conclusion was incomplete; a new order-page mount is unnecessary for the simplified native reporting flow |
+| D26 | Native Procedure has no ServiceRequest relationship and no acquisition workflow statuses | Frozen core model/spec and FE contract; ADR 0009 | Use an explicit technical image association; use CARE's form and permissions; never auto-complete on image upload |
 
 Current rollout gates are in `docs/limitations.md`. Complete test outcomes are
 reported separately from source/configuration decisions. The old discovery

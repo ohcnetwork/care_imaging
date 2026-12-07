@@ -12,6 +12,16 @@ authorizes source-repository publication after UI verification and a history
 secret/data audit. It does not authorize production deployment or clinical data
 migration. Preserve the previous evidence as its dated validation scope.
 
+On 2026-12-07 the user narrowed the product to a small facility middleware and
+CARE's native ServiceRequest, Procedure and DiagnosticReport flow. Work now
+proceeds on `simplify-native-care-flow`. Keep the archive, custody and viewer
+security boundaries, but do not introduce another clinical worklist, report
+editor or procedure state machine in the default UI. Preserve historical code,
+tables, data and evidence without destructive migrations. Routine configured
+image transfers should be automatic; setup and genuine exceptions may require
+operator attention. Native procedures are documented in CARE, never completed
+merely because image upload succeeded.
+
 - Do not access, copy, import, fork or depend on care_radiology,
   care_radiology_fe, care_radiology_dicom_enabler or care-ecosystem/Viewers.
 - Host references are read-only, pinned, and outside this repository. Read their
