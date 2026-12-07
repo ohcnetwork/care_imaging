@@ -1,0 +1,24 @@
+name: Facility middleware
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  base-runtime:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: '3.13.18'
+          cache: pip
+          cache-dependency-path: edge/requirements.lock
+      - run: python -m pip install --require-hashes -r edge/requirements.lock
+      - name: Verify the base runtime without optional protocol dependencies
+        run: |
+          python -m pip uninstall -y pynetdicom
+          python edge/tests/test_middleware.py
+  # Real CARE, Orthanc, C-STORE and C-FIND proofs remain local synthetic evidence;
+  # this job verifies the queue/fault contract and base dependency boundary only.

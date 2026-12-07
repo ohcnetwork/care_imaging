@@ -10,7 +10,10 @@ requires-python = ">=3.13"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
-dependencies = ["httpx==0.28.1", "pydicom==3.0.2", "pynetdicom==3.0.4"]
+dependencies = ["httpx==0.28.1", "pydicom==3.0.2"]
+
+[project.optional-dependencies]
+protocols = ["pynetdicom==3.0.4"]
 
 [project.scripts]
 care-imaging-edge = "care_imaging_edge.cli:main"

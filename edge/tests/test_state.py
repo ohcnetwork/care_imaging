@@ -114,6 +114,8 @@ class EdgeStateTests(unittest.TestCase):
         )
 
     def test_expired_create_intent_removes_only_its_orphan_worklist(self):
+        self.agent.close()
+        self.agent = Agent(replace(self.config, publish_mwl=True))
         step = str(uuid.uuid4())
         study = "2.25." + str(uuid.uuid4().int)
         tags = {
