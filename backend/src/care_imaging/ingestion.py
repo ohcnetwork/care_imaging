@@ -269,7 +269,9 @@ def quarantine(ingest, study, kind, reason, identifiers):
     return case
 
 
-def reserve_ingest(actor, facility, order, key, path, checksum, size, archive_id):
+def reserve_ingest(
+    actor, facility, order, key, path, checksum, size, archive_id, native_request=None
+):
     """Reserve a key atomically after bounded file I/O, before archive work."""
     with transaction.atomic():
         if key:
@@ -294,6 +296,8 @@ def reserve_ingest(actor, facility, order, key, path, checksum, size, archive_id
                 same = (
                     existing.checksum == checksum
                     and existing.order_id == (order.pk if order else None)
+                    and existing.native_request_id
+                    == (native_request.pk if native_request else None)
                     and existing.facility_id == facility.pk
                     and original_archive == archive_id
                 )
@@ -305,6 +309,7 @@ def reserve_ingest(actor, facility, order, key, path, checksum, size, archive_id
                 return existing, False
         ingest = IngestSession.objects.create(
             order=order,
+            native_request=native_request,
             facility=facility,
             checksum=checksum,
             byte_count=size,
@@ -322,7 +327,19 @@ def reserve_ingest(actor, facility, order, key, path, checksum, size, archive_id
         return ingest, True
 
 
-def ingest_file(actor, upload, facility, order=None, idempotency_key=""):
+def ingest_file(
+    actor, upload, facility, order=None, idempotency_key="", *, native_request=None
+):
+    if order is not None and native_request is not None:
+        raise ValidationError("Use one clinical request binding")
+    if native_request is not None:
+        from .native import request_for
+
+        native_request.service_request = request_for(
+            actor, native_request.service_request.external_id, importing=True
+        )
+        if native_request.service_request.facility_id != facility.pk:
+            raise ValidationError("Clinical request facility does not match")
     if order is not None:
         from .protocols import require_protocol
         from .domain import authorized_clinical_order
@@ -346,9 +363,26 @@ def ingest_file(actor, upload, facility, order=None, idempotency_key=""):
     config = archive_config()
     path, checksum, size = spool_upload(upload)
     ingest, created = reserve_ingest(
-        actor, facility, order, idempotency_key, path, checksum, size, config.archive_id
+        actor,
+        facility,
+        order,
+        idempotency_key,
+        path,
+        checksum,
+        size,
+        config.archive_id,
+        native_request,
     )
     if not created:
+        if native_request is not None and (
+            ingest.state == "failed"
+            or (
+                ingest.state == "receiving"
+                and (timezone.now() - ingest.created_date).total_seconds()
+                >= int(setting("CARE_IMAGING_RECEIVING_RETRY_AFTER_SECONDS", 300))
+            )
+        ):
+            return retry_retained_ingest(ingest, actor)
         return ingest
     try:
         tags = parse_dicom(path)
@@ -364,7 +398,7 @@ def ingest_file(actor, upload, facility, order=None, idempotency_key=""):
         raise
     with archive_study_lock(tags["study_uid"]):
         return archive_ingest(
-            ingest, path, checksum, size, tags, actor, facility, order
+            ingest, path, checksum, size, tags, actor, facility, order, native_request
         )
 
 
@@ -392,7 +426,18 @@ def archive_study_lock(study_uid):
             cursor.execute("SELECT pg_advisory_unlock(%s)", [lock_id])
 
 
-def prepare_late_image_review(tags, actor, facility, order):
+def native_study_requires_review(study):
+    return bool(
+        study
+        and (
+            study.hidden_at is not None
+            or study.availability not in {"receiving", "archived", "available"}
+            or scoped(ReconciliationCase).filter(study=study, state="open").exists()
+        )
+    )
+
+
+def prepare_late_image_review(tags, actor, facility, order, native_request=None):
     """Commit a clinical read barrier before network writes, even if they fail.
 
     Caller holds the archive study advisory lock. The later clinical-order
@@ -413,6 +458,31 @@ def prepare_late_image_review(tags, actor, facility, order):
         )
         .first()
     )
+    if native_request is not None:
+        from .native import request_for
+
+        if native_study_requires_review(original):
+            return
+        sr = request_for(
+            actor, native_request.service_request.external_id, importing=True
+        )
+        if (
+            original
+            and original.facility_id == facility.pk
+            and original.patient_id == sr.patient_id
+            and not scoped(SOPReceipt)
+            .filter(archive_id=config.archive_id, sop_uid=tags["sop_uid"])
+            .exists()
+        ):
+            with transaction.atomic():
+                original = scoped(ImagingStudy).select_for_update().get(pk=original.pk)
+                original.availability = "receiving"
+                original.save(update_fields=["availability", "modified_date"])
+                scoped(ViewerSession).filter(
+                    study=original, revoked_at__isnull=True
+                ).update(revoked_at=timezone.now())
+                audit(actor, "native.study_late_images", original)
+        return
     if (
         original is None
         or original.facility_id != facility.pk
@@ -451,7 +521,9 @@ def prepare_late_image_review(tags, actor, facility, order):
         audit(actor, "study.late_import_review_required", original)
 
 
-def archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
+def archive_ingest(
+    ingest, path, checksum, size, tags, actor, facility, order, native_request=None
+):
     """The cancellation boundary is AFTER upload I/O and BEFORE archive custody.
 
     Locking the current clinical order through one bounded archive transfer
@@ -464,7 +536,7 @@ def archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
     from .permissions import require_facility, require_service
 
     try:
-        prepare_late_image_review(tags, actor, facility, order)
+        prepare_late_image_review(tags, actor, facility, order, native_request)
         with transaction.atomic():
             from care.users.models import User
 
@@ -474,6 +546,17 @@ def archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
 
                 raise PermissionDenied("Active user authorization is required")
             require_facility(actor, facility, "can_import_imaging")
+            if native_request is not None:
+                from .native import request_for
+
+                native_request.service_request = (
+                    ServiceRequest.objects.select_for_update().get(
+                        pk=native_request.service_request_id
+                    )
+                )
+                request_for(
+                    actor, native_request.service_request.external_id, importing=True
+                )
             if order is not None:
                 current_sr = ServiceRequest.objects.select_for_update().get(
                     pk=order.service_request_id
@@ -505,7 +588,15 @@ def archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
                     )
                     return ingest
             return _archive_ingest(
-                ingest, path, checksum, size, tags, actor, facility, order
+                ingest,
+                path,
+                checksum,
+                size,
+                tags,
+                actor,
+                facility,
+                order,
+                native_request,
             )
     except APIException:
         # The transfer transaction rolls back on network/policy errors, but the
@@ -517,10 +608,26 @@ def archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
         raise
 
 
-def _archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
+def _archive_ingest(
+    ingest, path, checksum, size, tags, actor, facility, order, native_request=None
+):
     from .archive import Orthanc, ArchiveConflict, ArchiveError
 
     config = archive_config()
+    native_sr = native_request.service_request if native_request else None
+    if native_sr and not (
+        tags["issuer"] == setting("CARE_IMAGING_PATIENT_ID_ISSUER")
+        and tags["patient_id"] == str(native_sr.patient.external_id)
+        and tags["accession"] == native_request.accession
+    ):
+        quarantine(
+            ingest,
+            None,
+            "identity_review",
+            "DICOM identifiers do not match the explicitly authorized CARE request",
+            tags,
+        )
+        return ingest
     original = (
         scoped(ImagingStudy)
         .filter(archive_id=config.archive_id, study_uid=tags["study_uid"])
@@ -539,7 +646,16 @@ def _archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
     if (
         original
         and original.patient_id
-        and (order is None or original.patient_id != order.service_request.patient_id)
+        and (
+            original.patient_id
+            != (
+                native_sr.patient_id
+                if native_sr
+                else order.service_request.patient_id
+                if order
+                else None
+            )
+        )
     ):
         quarantine(
             ingest,
@@ -550,6 +666,31 @@ def _archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
         )
         audit(actor, "ingest.quarantined", ingest, outcome="conflict")
         return ingest
+    if native_sr and native_study_requires_review(original):
+        quarantine(
+            ingest,
+            original,
+            "existing_study_review",
+            "Existing study requires review; incoming original retained without archive transfer",
+            {},
+        )
+        audit(
+            actor, "native.ingest_requires_existing_review", ingest, outcome="rejected"
+        )
+        return ingest
+    if (
+        native_sr
+        and original
+        and original.availability == "available"
+        and not scoped(SOPReceipt)
+        .filter(archive_id=config.archive_id, sop_uid=tags["sop_uid"])
+        .exists()
+    ):
+        original.availability = "receiving"
+        original.save(update_fields=["availability", "modified_date"])
+        scoped(ViewerSession).filter(study=original, revoked_at__isnull=True).update(
+            revoked_at=timezone.now()
+        )
     # An existing receipt detects same-SOP content conflicts before any store.
     receipt = (
         scoped(SOPReceipt)
@@ -665,6 +806,32 @@ def _archive_ingest(ingest, path, checksum, size, tags, actor, facility, order):
                 "created_by": actor,
             },
         )
+        if native_sr:
+            from .models import StudyClinicalLink
+
+            study.patient, study.availability = native_sr.patient, "available"
+            study.provenance = {
+                **study.provenance,
+                "acquisition_completeness": "unconfirmed",
+                "native_service_request": str(native_sr.external_id),
+            }
+            study.save()
+            StudyClinicalLink.objects.get_or_create(
+                service_request=native_sr,
+                study=study,
+                defaults={
+                    "tenant_id": tenant_id(),
+                    "created_by": actor,
+                    "reason": "Trusted CARE request, issuer, patient and accession matched; original custody verified",
+                },
+            )
+            ingest.state, ingest.detail = (
+                "archived",
+                "Original custody verified and linked to native CARE request",
+            )
+            ingest.save()
+            audit(actor, "native.ingest_archived", ingest)
+            return ingest
         safe_match = bool(
             order
             and setting("CARE_IMAGING_PATIENT_ID_ISSUER")
@@ -813,6 +980,12 @@ def retry_retained_ingest(ingest, actor):
         raise ValidationError(
             "Retained upload archive binding changed; operator review is required"
         )
+    if ingest.native_request_id:
+        from .native import request_for
+
+        request_for(
+            actor, ingest.native_request.service_request.external_id, importing=True
+        )
     if ingest.order_id:
         from .domain import authorized_clinical_order
 
@@ -855,4 +1028,5 @@ def retry_retained_ingest(ingest, actor):
             actor,
             ingest.facility,
             ingest.order,
+            ingest.native_request,
         )

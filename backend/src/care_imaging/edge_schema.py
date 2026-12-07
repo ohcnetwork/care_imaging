@@ -20,6 +20,12 @@ class ImagingDeviceAuthenticationScheme(OpenApiAuthenticationExtension):
 
 class CredentialRequest(s.Serializer):
     station_aet = s.CharField(max_length=16)
+    location_ids = s.ListField(
+        child=s.UUIDField(),
+        min_length=1,
+        max_length=32,
+        help_text="Explicit authorized CARE locations for native worklist scope",
+    )
     timezone = s.CharField(default="UTC", max_length=64)
     allowed_cidrs = s.ListField(child=s.CharField(), min_length=1, max_length=16)
     expires_in_hours = s.IntegerField(default=24, min_value=1, max_value=720)
@@ -69,9 +75,12 @@ class WorklistTags(s.Serializer):
 
 class WorklistRow(s.Serializer):
     id = s.UUIDField()
-    order_id = s.UUIDField()
+    service_request_id = s.UUIDField()
+    order_id = s.UUIDField(required=False, help_text="Legacy profile only")
     priority = s.CharField()
-    revision = s.IntegerField()
+    revision = s.CharField(
+        help_text="Native ServiceRequest modified_date ISO timestamp; legacy profile uses integer revision"
+    )
     tags = WorklistTags()
 
 
@@ -87,7 +96,10 @@ class WorklistSnapshot(s.Serializer):
 
 class EdgeUpload(s.Serializer):
     file = s.FileField()
-    step_id = s.UUIDField(required=False)
+    service_request_id = s.UUIDField(
+        required=False, help_text="Required in the default native profile"
+    )
+    step_id = s.UUIDField(required=False, help_text="Legacy profile only")
 
 
 class CustodyReceipt(s.Serializer):
@@ -103,6 +115,7 @@ class EdgeIngestionResult(s.Serializer):
     state = s.CharField()
     study_id = s.UUIDField(allow_null=True)
     receipt = CustodyReceipt(allow_null=True)
+    retryable = s.BooleanField()
 
 
 class EdgeStatusRequest(s.Serializer):

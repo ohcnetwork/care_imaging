@@ -6,7 +6,7 @@ from django.contrib.auth.signals import user_logged_out
 from django.utils import timezone
 from care.emr.models.diagnostic_report import DiagnosticReport
 from .models import ViewerSession, ImagingOrder, ReportStudyLink, SOPReceipt
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from care.emr.models.service_request import ServiceRequest
@@ -23,10 +23,12 @@ def register_authorized_order(sender, instance, raw=False, **kwargs):
     from .outbox import process_pending, synchronize_clinical_status
 
     actor = instance.updated_by or instance.created_by
-    if authorized_clinical_order(instance):
+    order = scoped(ImagingOrder).filter(service_request=instance).first()
+    legacy_enabled = str(
+        setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)
+    ).lower() in {"true", "1"}
+    if order is None and legacy_enabled and authorized_clinical_order(instance):
         order = ensure_order(instance, actor=actor)
-    else:
-        order = scoped(ImagingOrder).filter(service_request=instance).first()
     if order is None:
         return
     with transaction.atomic():
@@ -60,34 +62,80 @@ def revoke_viewer_on_logout(sender, user, **kwargs):
 
 
 @receiver(
+    pre_save, sender=DiagnosticReport, dispatch_uid="care_imaging.report_previous_final"
+)
+def remember_report_finality(sender, instance, raw=False, **kwargs):
+    instance._care_imaging_was_final = bool(
+        not raw
+        and instance.pk
+        and sender.objects.filter(pk=instance.pk, status="final").exists()
+    )
+
+
+@receiver(
     post_save, sender=DiagnosticReport, dispatch_uid="care_imaging.report_sources"
 )
 def capture_report_sources(sender, instance, raw=False, **kwargs):
-    if raw or not setting("CARE_IMAGING_TENANT_ID"):
+    if (
+        raw
+        or not setting("CARE_IMAGING_TENANT_ID")
+        or getattr(instance, "_care_imaging_was_final", False)
+    ):
         return
-    order = (
+    from .reporting import native_sources
+
+    native = (
+        getattr(instance, "_care_imaging_final_sources", None)
+        if instance.status == "final"
+        else None
+    )
+    if native is None:
+        native = list(native_sources(instance))
+    legacy = (
         scoped(ImagingOrder)
         .filter(service_request_id=instance.service_request_id)
-        .first()
+        .exists()
     )
-    if order is None:
+    if not native and not legacy:
         return
+    existing = scoped(ReportStudyLink).filter(report=instance)
+    if instance.status == "final" and any(
+        link.meta.get("source_snapshot") for link in existing
+    ):
+        # A no-op save on a final report cannot silently add late-arriving data.
+        return
+    if getattr(instance, "supersedes_id", None):
+        for previous in scoped(ReportStudyLink).filter(
+            report_id=instance.supersedes_id
+        ):
+            ReportStudyLink.objects.get_or_create(
+                report=instance,
+                study=previous.study,
+                defaults={
+                    "tenant_id": tenant_id(),
+                    "created_by": instance.created_by,
+                },
+            )
+    for source in native:
+        # Retain actual clinical identity on every draft/save. Final validation
+        # additionally establishes complete custody before snapshot capture.
+        if (
+            source.study.patient_id != instance.patient_id
+            or source.study.facility_id != instance.facility_id
+            or source.service_request.encounter_id != instance.encounter_id
+        ):
+            continue
+        ReportStudyLink.objects.get_or_create(
+            report=instance,
+            study=source.study,
+            defaults={
+                "tenant_id": tenant_id(),
+                "created_by": instance.updated_by or instance.created_by,
+            },
+        )
     if instance.status != "final":
-        # A versioned amendment starts with the same explicit source study links.
-        # The new version's acquisition snapshot is captured on its own finality.
-        if getattr(instance, "supersedes_id", None):
-            for previous in scoped(ReportStudyLink).filter(
-                report_id=instance.supersedes_id
-            ):
-                ReportStudyLink.objects.get_or_create(
-                    report=instance,
-                    study=previous.study,
-                    defaults={
-                        "tenant_id": tenant_id(),
-                        "created_by": instance.created_by,
-                    },
-                )
         return
+    source_by_study = {source.study_id: source for source in native}
     for link in scoped(ReportStudyLink).filter(report=instance).select_related("study"):
         if link.meta.get("source_snapshot"):
             continue
@@ -96,6 +144,8 @@ def capture_report_sources(sender, instance, raw=False, **kwargs):
             .filter(archive_id=link.study.archive_id, study_uid=link.study.study_uid)
             .order_by("external_id")
         )
+        source = source_by_study.get(link.study_id)
+        procedure = source.procedure if source is not None else None
         link.meta = {
             **link.meta,
             "source_snapshot": {
@@ -106,6 +156,9 @@ def capture_report_sources(sender, instance, raw=False, **kwargs):
                     str(value)
                     for value in receipts.values_list("external_id", flat=True)
                 ],
+                "service_request_id": str(instance.service_request.external_id),
+                "procedure_id": str(procedure.external_id) if procedure else None,
+                "procedure_status": procedure.status if procedure else None,
                 "captured_at": timezone.now().isoformat(),
             },
         }

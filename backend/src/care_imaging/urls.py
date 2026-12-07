@@ -4,6 +4,11 @@ from django.urls import path
 from . import views
 from .viewer import DICOMwebView, ViewerConfigView
 from .edge_urls import edge_urlpatterns
+from .native import (
+    NativeRequestImagesView,
+    NativeProcedureAssociationView,
+    NativeWorklistView,
+)
 
 urlpatterns = [
     path("config/", views.ConfigView.as_view()),
@@ -65,3 +70,16 @@ urlpatterns = [
 
 
 urlpatterns += edge_urlpatterns
+
+
+urlpatterns += [
+    path("native/service-requests/", NativeWorklistView.as_view()),
+    path(
+        "native/service-requests/<uuid:resource_id>/images/",
+        NativeRequestImagesView.as_view(),
+    ),
+    path(
+        "native/service-requests/<uuid:resource_id>/studies/<uuid:study_id>/procedure/",
+        NativeProcedureAssociationView.as_view(),
+    ),
+]

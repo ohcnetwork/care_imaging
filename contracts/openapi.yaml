@@ -351,6 +351,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/IngestionResult'
           description: ''
+  /api/care_imaging/native/service-requests/:
+    get:
+      operationId: native_service_requests_retrieve
+      parameters:
+      - in: query
+        name: facility
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: location
+        schema:
+          type: string
+        required: true
+      tags:
+      - service-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeServiceRequestWorklist'
+          description: ''
+  /api/care_imaging/native/service-requests/{resource_id}/images/:
+    get:
+      operationId: native_service_requests_images_retrieve
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - images
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeRequestImages'
+          description: ''
+  /api/care_imaging/native/service-requests/{resource_id}/studies/{study_id}/procedure/:
+    post:
+      operationId: native_service_requests_studies_procedure_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: study_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procedure
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NativeProcedureAssociation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NativeProcedureAssociation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NativeProcedureAssociation'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeProcedureAssociationResult'
+          description: ''
   /api/care_imaging/orders/:
     get:
       operationId: orders_retrieve
@@ -1204,6 +1289,8 @@ components:
     ConfigResult:
       type: object
       properties:
+        workflow_mode:
+          $ref: '#/components/schemas/WorkflowModeEnum'
         tenant:
           $ref: '#/components/schemas/TenantSummary'
         archive:
@@ -1224,6 +1311,7 @@ components:
       - facilities
       - permissions
       - tenant
+      - workflow_mode
     CreateOrderInput:
       type: object
       properties:
@@ -1258,6 +1346,14 @@ components:
         station_aet:
           type: string
           maxLength: 16
+        location_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Explicit authorized CARE locations for native worklist scope
+          maxItems: 32
+          minItems: 1
         timezone:
           type: string
           default: UTC
@@ -1275,6 +1371,7 @@ components:
           default: 24
       required:
       - allowed_cidrs
+      - location_ids
       - station_aet
     CredentialRevoked:
       type: object
@@ -1358,9 +1455,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/CustodyReceipt'
           nullable: true
+        retryable:
+          type: boolean
       required:
       - ingestion_id
       - receipt
+      - retryable
       - state
       - study_id
     EdgeStatusRequest:
@@ -1404,9 +1504,14 @@ components:
         file:
           type: string
           format: uri
+        service_request_id:
+          type: string
+          format: uuid
+          description: Required in the default native profile
         step_id:
           type: string
           format: uuid
+          description: Legacy profile only
       required:
       - file
     FacilitySummary:
@@ -1524,6 +1629,10 @@ components:
     IngestionInput:
       type: object
       properties:
+        service_request_id:
+          type: string
+          format: uuid
+          description: Native CARE request; exclusive with legacy order_id
         file:
           type: string
           format: uri
@@ -1585,6 +1694,71 @@ components:
       - mpps_uid
       - status
       - step_id
+    NativeProcedureAssociation:
+      type: object
+      properties:
+        procedure_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+      required:
+      - procedure_id
+    NativeProcedureAssociationResult:
+      type: object
+      properties:
+        study_id:
+          type: string
+          format: uuid
+        procedure_id:
+          type: string
+          format: uuid
+      required:
+      - procedure_id
+      - study_id
+    NativeRequestImages:
+      type: object
+      properties:
+        service_request:
+          type: object
+          additionalProperties: {}
+        studies:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        procedures:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        associations:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        permissions:
+          type: object
+          additionalProperties: {}
+      required:
+      - associations
+      - permissions
+      - procedures
+      - service_request
+      - studies
+    NativeServiceRequestWorklist:
+      type: object
+      properties:
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - count
+      - results
     OrderDetail:
       type: object
       properties:
@@ -1915,6 +2089,8 @@ components:
     StudySummary:
       type: object
       properties:
+        acquisition_completeness:
+          type: string
         orderless:
           type: boolean
         reporting_supported:
@@ -1959,6 +2135,7 @@ components:
             type: string
             format: uuid
       required:
+      - acquisition_completeness
       - acquisition_date
       - availability
       - created_at
@@ -2024,26 +2201,40 @@ components:
       - expires_at
       - id
       - launch_path
+    WorkflowModeEnum:
+      enum:
+      - native
+      - legacy
+      type: string
+      description: |-
+        * `native` - native
+        * `legacy` - legacy
     WorklistRow:
       type: object
       properties:
         id:
           type: string
           format: uuid
+        service_request_id:
+          type: string
+          format: uuid
         order_id:
           type: string
           format: uuid
+          description: Legacy profile only
         priority:
           type: string
         revision:
-          type: integer
+          type: string
+          description: Native ServiceRequest modified_date ISO timestamp; legacy profile
+            uses integer revision
         tags:
           $ref: '#/components/schemas/WorklistTags'
       required:
       - id
-      - order_id
       - priority
       - revision
+      - service_request_id
       - tags
     WorklistSnapshot:
       type: object

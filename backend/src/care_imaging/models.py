@@ -188,6 +188,9 @@ class ReportStudyLink(TenantModel):
 
 
 class IngestSession(TenantModel):
+    native_request = models.ForeignKey(
+        "care_imaging.NativeRequest", on_delete=models.PROTECT, null=True, blank=True
+    )
     order = models.ForeignKey(
         ImagingOrder, on_delete=models.PROTECT, null=True, blank=True
     )
@@ -316,3 +319,62 @@ class ImagingUploadSpool(TenantModel):
 
 
 from .edge_models import EdgeCredential, EdgeIngestion, EdgeMppsEvent  # noqa: E402,F401
+
+
+class NativeRequest(TenantModel):
+    """DICOM identifiers for a real CARE request; contains no clinical workflow."""
+
+    IMMUTABLE_FIELDS = ("service_request_id", "accession", "study_uid")
+    service_request = models.OneToOneField(
+        "emr.ServiceRequest", on_delete=models.PROTECT
+    )
+    accession = models.CharField(max_length=16)
+    study_uid = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant_id", "accession"], name="ci_native_accession_unique"
+            )
+        ]
+
+
+class StudyClinicalLink(TenantModel):
+    IMMUTABLE_FIELDS = ("service_request_id", "study_id")
+    service_request = models.ForeignKey("emr.ServiceRequest", on_delete=models.PROTECT)
+    study = models.ForeignKey(
+        ImagingStudy, on_delete=models.PROTECT, related_name="clinical_links"
+    )
+    procedure = models.ForeignKey(
+        "emr.Procedure", on_delete=models.PROTECT, null=True, blank=True
+    )
+    reason = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["service_request", "study"], name="ci_native_sr_study_unique"
+            )
+        ]
+
+    def clean(self):
+        sr = self.service_request
+        if (
+            self.study.facility_id != sr.facility_id
+            or self.study.patient_id != sr.patient_id
+        ):
+            raise ValidationError("Study and clinical request identity do not match")
+        if self.procedure_id and self.procedure.status == "entered_in_error":
+            raise ValidationError("Procedure is entered in error")
+        if self.procedure_id and (
+            self.procedure.patient_id != sr.patient_id
+            or self.procedure.encounter_id != sr.encounter_id
+            or self.procedure.encounter.facility_id != sr.facility_id
+        ):
+            raise ValidationError(
+                "Procedure and clinical request identity do not match"
+            )
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)

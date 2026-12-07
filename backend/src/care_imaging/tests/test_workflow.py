@@ -19,6 +19,7 @@ from care.emr.models import ActivityDefinition
 
 
 @override_settings(
+    CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
     CARE_IMAGING_TENANT_ID="workflow-a",
     CARE_IMAGING_ARCHIVE_ID="workflow-archive",
     CARE_IMAGING_ARCHIVE_URL="http://127.0.0.1:9",

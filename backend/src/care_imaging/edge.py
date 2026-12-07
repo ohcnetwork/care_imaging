@@ -9,6 +9,8 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from care.emr.models.device import Device
+from care.emr.models.location import FacilityLocation
+from care.security.authorization.base import AuthorizationController
 from django.db import connection, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -32,6 +34,10 @@ from .models import ProcedureStep, SOPReceipt
 from .permissions import require_facility
 from .tenancy import scoped, setting, tenant_id
 from .views import ImagingAPIView, as_uuid
+
+
+def legacy_workflow_enabled():
+    return str(setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)).lower() == "true"
 
 
 def token_hash(external_id, value):
@@ -138,6 +144,25 @@ class DeviceCredentialsView(ImagingAPIView):
             raise ValidationError("Invalid device network or expiry") from None
         if not 1 <= hours <= 24 * 30:
             raise ValidationError("Device credentials expire within 1 to 720 hours")
+        locations = request.data.get("location_ids", [])
+        if not isinstance(locations, list) or len(locations) > 16:
+            raise ValidationError("Specify up to 16 authorized CARE order locations")
+        if not locations and not legacy_workflow_enabled():
+            raise ValidationError("Choose at least one authorized CARE order location")
+        location_ids = []
+        for value in locations:
+            location = get_object_or_404(
+                FacilityLocation,
+                external_id=as_uuid(value),
+                facility=device.facility,
+                status="active",
+                deleted=False,
+            )
+            if not AuthorizationController.call(
+                "can_list_location_service_request", request.user, location
+            ):
+                raise PermissionDenied("CARE order location access is required")
+            location_ids.append(str(location.external_id))
         credential = EdgeCredential(
             device=device,
             facility=device.facility,
@@ -146,6 +171,7 @@ class DeviceCredentialsView(ImagingAPIView):
             allowed_cidrs=cidrs,
             expires_at=timezone.now() + timedelta(hours=hours),
             created_by=request.user,
+            meta={"native_location_ids": sorted(set(location_ids))},
         )
         secret = secrets.token_urlsafe(32)
         credential.token_hash = token_hash(credential.external_id, secret)
@@ -178,6 +204,8 @@ class RevokeCredentialView(ImagingAPIView):
 
 
 def device_step(credential, identifier):
+    if not legacy_workflow_enabled():
+        raise ValidationError("Legacy procedure-step acquisition is disabled")
     step = get_object_or_404(
         scoped(ProcedureStep).select_related(
             "order__service_request", "order__facility"
@@ -201,6 +229,10 @@ def device_step(credential, identifier):
 class EdgeWorklistView(EdgeAPIView):
     def get(self, request):
         credential = request.auth
+        if not legacy_workflow_enabled():
+            from .native import edge_worklist
+
+            return Response(edge_worklist(credential))
         now = timezone.now()
         steps = (
             scoped(ProcedureStep)
@@ -304,6 +336,7 @@ def receipt_data(mapping):
     return {
         "ingestion_id": str(ingest.external_id),
         "state": ingest.state,
+        "retryable": receipt is None and ingest.state in {"receiving", "failed"},
         "study_id": str(ingest.study.external_id) if ingest.study_id else None,
         "receipt": {
             "id": str(receipt.external_id),
@@ -327,18 +360,32 @@ class EdgeIngestionsView(EdgeAPIView):
         key = request.headers.get("Idempotency-Key", "")
         if not re.fullmatch(r"[a-f0-9]{64}", key):
             raise ValidationError("A SHA256-shaped idempotency key is required")
-        step = (
-            device_step(credential, request.data["step_id"])
-            if request.data.get("step_id")
-            else None
-        )
-        ingest = ingest_file(
-            credential.created_by,
-            request.FILES["file"],
-            credential.facility,
-            step.order if step else None,
-            f"edge:{credential.external_id}:{key}",
-        )
+        if legacy_workflow_enabled():
+            step = (
+                device_step(credential, request.data["step_id"])
+                if request.data.get("step_id")
+                else None
+            )
+            ingest = ingest_file(
+                credential.created_by,
+                request.FILES["file"],
+                credential.facility,
+                step.order if step else None,
+                f"edge:{credential.external_id}:{key}",
+            )
+        else:
+            from .native import binding_for, edge_request
+
+            if request.data.get("step_id"):
+                raise ValidationError("Use the authorized native CARE ServiceRequest")
+            source = edge_request(credential, request.data.get("service_request_id"))
+            ingest = ingest_file(
+                credential.created_by,
+                request.FILES["file"],
+                credential.facility,
+                idempotency_key=f"edge:{credential.external_id}:{key}",
+                native_request=binding_for(source),
+            )
         mapping, _ = EdgeIngestion.objects.get_or_create(
             credential=credential,
             ingest=ingest,

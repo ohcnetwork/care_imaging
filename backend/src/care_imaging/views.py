@@ -92,6 +92,15 @@ def order_for(user, resource_id, write=False):
 def study_allowed(user, study, write=False):
     if study.availability == "quarantined":
         return False
+    from .models import StudyClinicalLink
+
+    native_links = (
+        scoped(StudyClinicalLink)
+        .filter(study=study)
+        .select_related("service_request__encounter", "service_request__facility")
+    )
+    if any(service_allowed(user, link.service_request, write) for link in native_links):
+        return True
     links = study.order_links.select_related(
         "order__service_request__encounter", "order__service_request__facility"
     )
@@ -168,10 +177,17 @@ class ConfigView(ImagingAPIView):
                 },
                 "archive": {"id": config.archive_id},
                 "facilities": [facility(f) for f in facilities],
+                "workflow_mode": "legacy"
+                if str(setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)).lower()
+                in {"true", "1"}
+                else "native",
                 "capabilities": {
                     "manual_import": True,
                     "viewer": True,
-                    "scheduling": True,
+                    "scheduling": str(
+                        setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)
+                    ).lower()
+                    in {"true", "1"},
                     "reporting": True,
                     "retention": True,
                     "device_networking": False,
@@ -598,13 +614,28 @@ class IngestionsView(ImagingAPIView):
             raise error
         if len(files) != 1:
             raise ValidationError("Upload exactly one DICOM instance per request")
+        native_request = None
+        if request.data.get("service_request_id"):
+            if request.data.get("order_id"):
+                raise ValidationError(
+                    "Use service_request_id or legacy order_id, not both"
+                )
+            from .native import request_for, binding_for
+
+            native_request = binding_for(
+                request_for(
+                    request.user, request.data["service_request_id"], importing=True
+                )
+            )
         order = (
             order_for(request.user, as_uuid(request.data.get("order_id")), True)
             if request.data.get("order_id")
             else None
         )
         facility_obj = (
-            order.facility
+            native_request.service_request.facility
+            if native_request
+            else order.facility
             if order
             else get_object_or_404(
                 Facility, external_id=as_uuid(request.data.get("facility_id"))
@@ -615,7 +646,12 @@ class IngestionsView(ImagingAPIView):
         if len(key) > 128:
             raise ValidationError("Idempotency key is too long")
         ingest = ingest_file(
-            request.user, request.FILES["file"], facility_obj, order, key
+            request.user,
+            request.FILES["file"],
+            facility_obj,
+            order,
+            key,
+            native_request=native_request,
         )
         case = scoped(ReconciliationCase).filter(ingest=ingest).first()
         return Response(
@@ -634,6 +670,8 @@ class IngestionView(ImagingAPIView):
     def get(self, request, resource_id):
         ingest = get_object_or_404(scoped(IngestSession), external_id=resource_id)
         require_facility(request.user, ingest.facility, "can_import_imaging")
+        if ingest.native_request_id:
+            require_service(request.user, ingest.native_request.service_request)
         return Response(
             {
                 "id": str(ingest.external_id),
@@ -654,6 +692,8 @@ class IngestionRetryView(ImagingAPIView):
             external_id=resource_id,
         )
         require_facility(request.user, ingest.facility, "can_import_imaging")
+        if ingest.native_request_id:
+            require_service(request.user, ingest.native_request.service_request)
         if ingest.order_id:
             require_service(request.user, ingest.order.service_request, True)
         result = retry_retained_ingest(ingest, request.user)

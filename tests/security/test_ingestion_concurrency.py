@@ -43,6 +43,7 @@ class IngestionCancellationRaceTests(TransactionTestCase):
         activity_id = uuid.uuid4()
         with TemporaryDirectory(prefix="care-imaging-cancel-race-") as spool:
             with override_settings(
+                CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
                 CARE_IMAGING_TENANT_ID="security-cancel-race",
                 CARE_IMAGING_ARCHIVE_ID="security-cancel-archive",
                 CARE_IMAGING_ARCHIVE_URL=archive["url"],

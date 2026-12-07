@@ -11,6 +11,7 @@ from care_imaging.models import (
 
 
 @override_settings(
+    CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
     CARE_IMAGING_TENANT_ID="unordered-a",
     CARE_IMAGING_ARCHIVE_ID="unordered-archive",
     CARE_IMAGING_ARCHIVE_URL="http://127.0.0.1:9",
