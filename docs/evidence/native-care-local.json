@@ -143,5 +143,20 @@
     "separate CARE deployments per tenant; no shared-runtime tenant routing",
     "no clinical calibration/equipment qualification/certification",
     "production security/durability and clean-machine bootstrap gates remain"
-  ]
+  ],
+  "post_restart_native_check": {
+    "passed": true,
+    "checks": {
+      "core_request_completed": true,
+      "native_report_final_and_immutable": true,
+      "report_radiology_category_and_real_code": true,
+      "native_procedure_association_retained": true,
+      "completed_request_absent_from_worklist": true,
+      "one_native_image_action_after_completion": true,
+      "real_ohif_still_renders_authorized_frames": true,
+      "keyboard_close_and_focus_restoration": true
+    },
+    "frame_response_count": 1,
+    "raw_result_sha256": "19b79fcc1cd19a7b09f8ea9fe9dc307ba179966628e8c16a2b40479e50fb0cff"
+  }
 }
