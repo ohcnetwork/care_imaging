@@ -1,73 +1,111 @@
-# CARE Imaging Linux edge
+# CARE Imaging middleware
 
-This package relays original instances from a private upstream Orthanc to the CARE Imaging device API. It uses a bounded SQLite queue, fixed tenant/facility/station configuration, streamed instance downloads/uploads, hash-checked central receipts, idempotent retries with backoff, disk watermarks and expiring worklists. It does not process images, run AI, provide a remote shell or delete source images automatically.
+A small facility service pulls authorized native CARE ServiceRequests and automatically uploads acquired DICOM instances from a private local Orthanc. It keeps a durable SQLite queue, retries transport failures and checks central receipts against the original bytes. Clinicians continue ordering, documenting Procedures and reviewing reports in CARE. There is no additional staff console, clinical workflow database or required MPPS service.
 
-The tested platform is Linux/amd64 with Python 3.13. Windows, representative modality equipment and clinical use are not validated.
+Local Orthanc remains the upstream DICOM receiver and custody buffer. The middleware uses its supported REST interface; it does not read Orthanc database tables or storage files. A watched-folder receiver is not implemented. The tested platform is Linux/amd64 with Python 3.13; Windows and representative equipment remain unvalidated.
 
-## Executable local protocol checks
+## Configure once
 
-From the monorepo root, after the M0 fixture generator has produced `artifacts/synthetic`:
+1. Configure the private upstream Orthanc for the modality's exact AE/IP, bounded storage in **Reject** mode and a restricted REST credential. Keep it off the public internet. Provision an encrypted OS volume before clinical use.
+2. In CARE, use an active, available Device. An authorized CARE administrator issues its imaging device credential with the station AE, timezone, permitted source networks and authorized native order `location_ids`. CARE checks access to each selected location. Configure imaging ActivityDefinitions/protocols and a trusted patient identifier issuer in CARE.
+3. Write one private mode-0600 configuration file using the issued tenant/facility/archive bindings and credential. This example shows its shape; the values must come from the configured deployment:
 
-```sh
-uv venv --python 3.13.18 edge/.venv
-uv pip sync --python edge/.venv/bin/python --require-hashes edge/requirements.lock
-edge/.venv/bin/python edge/deploy/prepare.py
-docker --host=unix:///var/run/docker.sock compose -f edge/deploy/compose.yaml up -d orthanc
-edge/.venv/bin/python edge/tests/protocols.py
-docker --host=unix:///var/run/docker.sock compose -f edge/deploy/compose.yaml --profile proof run --rm simulator python edge/tests/protocols.py
-docker --host=unix:///var/run/docker.sock compose -f edge/deploy/compose.yaml --profile proof run --rm simulator python edge/tests/storage_commitment.py
-edge/.venv/bin/python edge/tests/mpps_protocol.py
-edge/.venv/bin/python edge/tests/capacity.py
-edge/.venv/bin/python edge/tests/test_state.py
-# Restrict native MWL to the trusted relay, retaining direct modality C-STORE:
-edge/.venv/bin/python edge/deploy/prepare.py --lease-gateway
-docker --host=unix:///var/run/docker.sock compose -f edge/deploy/compose.yaml restart orthanc
-edge/.venv/bin/python edge/tests/mwl_lease.py
+```json
+{
+  "tenant_id": "tenant-issued-by-care",
+  "facility_id": "00000000-0000-0000-0000-000000000001",
+  "station_aet": "CT_ROOM_1",
+  "archive_id": "configured-archive-id",
+  "care_url": "https://care.example.org",
+  "care_token": "issued-device-credential",
+  "orthanc_url": "https://orthanc.internal",
+  "orthanc_username": "scoped-local-retrieval-user",
+  "orthanc_password": "provisioned-local-secret",
+  "state_dir": "/var/lib/care-imaging-edge"
+}
 ```
 
-The private proof Orthanc listens only on host loopback: REST 8046 and DICOM 4243. It loads the official Worklists 1.0.0 library pinned by SHA256; source tag `1.0.0` is commit `f67e29799758ee222c4eb5a787b92d3033a734ea`. Its image is the same immutable upstream Orthanc 1.13.1 used by the archive tests. The Worklists plugin is separate from the legacy sample file worklist plugin. The simulator's official Python image is pinned by digest. The new MPPS SCP uses pinned pynetdicom 3.0.4; it does not pretend that core Orthanc implements MPPS.
+The credential is a narrow `ImagingDevice` token, not a clinician password or a general CARE JWT. Requests go to the plugin's device transport API, which reads CARE's native orders and checks current CARE authorization. Tenant identity and archive destinations come from trusted deployment configuration. Neither DICOM tags nor client query parameters choose them.
 
-The proof archive has a deliberately tiny 1 MB image quota in **Reject** mode. A 2 MB synthetic C-STORE must return 0xA700 while preserving earlier images. Increase that explicit local quota for further synthetic workloads and restart the edge container; do not enable Recycle mode for a clinical custody buffer. This is an archive quota test, not a physical disk-full or power-loss test.
-
-Evidence is written under ignored `artifacts/edge/`: real C-ECHO/C-STORE/MWL results, asynchronous Storage Commitment results, MPPS create/set/duplicate/restart results, quota refusal and persistent queue checks. Default Orthanc Storage Commitment proves index presence/class agreement for this test; it does not prove original object recovery, central custody or a power-safe durability guarantee.
-
-## CARE device contract
-
-A CARE user with `can_administer_imaging` enrolls an active, available core CARE Device through `POST /api/care_imaging/devices/{device_id}/edge-credentials/`. The body contains `station_aet`, IANA `timezone`, `allowed_cidrs` and `expires_in_hours` (1–720). The response contains a one-time opaque token. Only its hash is stored centrally. Revoke with `POST /api/care_imaging/edge-credentials/{id}/revoke/`.
-
-Every device request uses `Authorization: ImagingDevice <credential UUID>.<secret>`. The backend checks the configured deployment tenant, device/facility binding, current CARE Device status, expiry/revocation, immediate peer CIDR and the provisioning CARE user's current active/import permission. That delegated token is accepted only by the narrow plugin device views; it is not a general CARE user JWT.
-
-Implemented device routes are `GET /edge/worklist/`, `POST /edge/ingestions/`, `GET /edge/receipts/{ingestion_id}/`, `POST /edge/status/` and `POST /edge/mpps/` under `/api/care_imaging/`. Worklists contain only active clinical imaging orders scheduled for the credential's facility/station within the bounded window. Drafts and other facilities/stations are excluded. Patient issuer comes from trusted `CARE_IMAGING_PATIENT_ID_ISSUER`; accession issuer is represented separately. If patient issuer is unconfigured, automatic patient matching remains unavailable and reconciliation is required.
-
-The network CIDR check uses **raw REMOTE_ADDR**, the immediate TCP peer. Behind a reverse proxy it checks the proxy address. It does not trust arbitrary forwarded headers or authenticate the original device IP through that proxy. Production requires a dedicated trusted device ingress/mTLS policy or direct trusted source routing. The public CARE browser preview must not expose device-only routes.
-
-The agent checks worklist tenant/facility/station and clock/lease bounds before sync. The running agent prunes managed rows and applies cancellation/update. A separate narrow standard pynetdicom MWL listener in the same agent process enforces the lease on every C-FIND, then delegates actual DICOM matching to the private upstream Orthanc plugin. It filters responses to the authorized station and managed study/procedure-step membership. The gateway profile denies direct modality C-FIND at Orthanc while retaining C-STORE, so losing the agent stops worklist serving without disabling local image custody. Expired leases, an expired monotonic deadline or a changed Linux boot identity fail closed; a reboot needs a fresh CARE synchronization. Real tests cover the independent lease check, untracked same-station rows, wrong station/AE, direct bypass, process SIGKILL and restart with expired state. A durable pre-create intent permits cleanup after a crash between Orthanc worklist creation and local acknowledgement. Raw DICOM identifiers do not select a tenant; they can identify a procedure only within the already trusted device scope, and CARE validates that relationship again.
-
-Uploads send one bounded instance with a SHA256-shaped idempotency key. A valid central receipt must match the configured archive ID, SHA256 and byte count. A quarantine/reconciliation state does not make a study available to clinicians. MPPS events are separately durable and ordered; completed MPPS does not complete the clinical order or prove image availability/QC.
-
-## Packaging and service
+4. Install the independently built wheel and supervise this single command:
 
 ```sh
-uv build edge --wheel --out-dir artifacts/edge/dist
-uv pip install --python edge/.venv/bin/python --no-deps artifacts/edge/dist/care_imaging_edge-0.1.0-py3-none-any.whl
+care-imaging-edge --config /etc/care-imaging/edge.json run
 ```
 
-The wheel builds and installs locally. `edge/deploy/care-imaging-edge.service` is an example hardened Linux unit and has not been installed into the shared machine. Provision its service user, private mode-0600 `/etc/care-imaging/edge.json`, encrypted state/archive volume, upstream Orthanc service and TLS outside this proof. `UMask=0077`, the private state directory and a single-worker filesystem lock protect local state. HTTPS with certificate validation is required for non-loopback endpoints. HTTP is available only via the explicit loopback synthetic test option; there is no general TLS-verification bypass.
+[The example systemd unit](deploy/care-imaging-edge.service) uses a dedicated OS user, private writable state directory and restrictive umask. Provision its paths and credentials, then install/enable the unit through the site's operating procedure; the repository does not install it automatically. Keep local Orthanc supervised by its ordinary service. There is no new Django server or worker database to operate at the facility.
 
-The configuration contains fixed `tenant_id`, `facility_id`, `station_aet`, `archive_id`, `care_url`, private `care_token`, `orthanc_url`, private `orthanc_username`/`orthanc_password`, `state_dir`, and bounded queue/instance/free-space limits. Optional MPPS and MWL listening each require explicit calling AE and CIDR allowlists. For guarded modality worklists, configure `mwl_host`, `mwl_port` (tested 4244), `mwl_aet`, `mwl_allowed_aets`, `mwl_allowed_cidrs`, and the private `upstream_dicom_host`/`upstream_dicom_port`; apply the restricted Orthanc `--lease-gateway` profile and expose only the guarded MWL route to modalities. Separate C-STORE remains on Orthanc. The MPPS implementation validates only the documented tested attribute subset and is not a complete equipment conformance claim. No credentials belong in URLs. Changing deployment identity requires a separately provisioned state directory; rotating a token for the same device identity does not change the queue identity.
+HTTPS verifies the certificate chain and refuses redirects. A facility CA can be configured with `ca_file`. HTTP is accepted only with an explicit loopback synthetic-test option. Device tokens may be rotated in the same private file without changing queue identity; a different tenant, facility, station, archive or endpoint needs a separately provisioned state directory. Do not rebuild an empty state directory to bypass a failed upgrade.
 
-Run `care-imaging-edge --config /etc/care-imaging/edge.json run` for the service, `once` for a single cycle, `status` for PHI-free local counts, `retry-blocked` for a supervised retry, or `reconcile` to repopulate a bounded instance inventory after a change-history gap/rollback. Source images remain in Orthanc. Completed receipts and local metadata have hard capacity limits; explicit retention/maintenance policy is required before a long-running clinical installation.
+## Routine operation
 
-## Open clinical-release gates
+The service polls the configured native order scope. Draft, revoked/cancelled and do-not-perform requests do not become acquisition work. The cache contains transport references to ServiceRequest UUIDs, not a second clinical order or Procedure state machine. The middleware does not create or complete a CARE Procedure, finalize a ServiceRequest or sign a report.
 
-The proof filesystem's at-rest encryption is **not verified**. Private permissions are not encryption. DICOM TLS and device mTLS are not tested. Anonymous/private-network assumptions are not a validated production network policy. Windows, representative equipment, signed upgrades/rollback, reboot mid-transfer, physical disk loss, clock-skew equipment behavior and a complete DICOM conformance statement remain release gates.
+Acquired instances arrive through standard C-STORE at local Orthanc. Its durable change cursor feeds the bounded queue. The middleware streams one original at a time, sends the authorized native request reference and a stable idempotency key, then verifies the returned archive ID, SHA256 and byte count. A modality-created Study UID can be correlated only with an exact, unambiguous cached patient ID, nonempty trusted issuer and accession; CARE independently rechecks the native request and matching data before linking. Ambiguous or unsupported data stays retained for an authorized exception workflow.
 
-A material upstream default matters: `OverwriteInstances=false` can acknowledge a same-SOP/different-byte incoming modality object as AlreadyStored while retaining the first object. A normal change-feed consumer cannot quarantine bytes that Orthanc discarded before emitting a new instance. The central CARE adapter rejects different-byte conflicts, but complete edge custody requires an upstream received-instance filter/plugin contract tested against that case. Therefore these protocol results do not establish complete enterprise modality support or complete M3 acceptance.
+Polling, discovery, upload delivery and status updates have independent failure boundaries. A worklist polling failure does not stop an existing upload queue from draining. Network failures, rate limits and server failures retain the original and retry with jitter and a capped backoff. A server-declared retryable admission remains queued under the same key; the native server reauthorizes safe retained retries. Deterministic conflicts, policy denials and invalid receipts remain exceptions. A verified archive receipt establishes byte custody, not clinical interpretation or a signed report. The middleware never automatically deletes source images.
 
-A central transfer that has already been recorded as failed is not automatically re-admitted by resending its idempotency key. Fix the archive/provider, then an authorized CARE operator must invoke `POST /api/care_imaging/ingestions/{id}/retry/` before a supervised retry of the same edge original/key can obtain a verified receipt. The local retry queue retains the original during this condition, but full automatic recovery from this admission failure is an open M3 automation gap. The measured [provider-capacity recovery](../docs/evidence/seaweed-capacity-recovery-local.json) used that explicit operator action.
+Defaults are a five-second idle poll, 1,000 retained queue entries, a 64 MiB instance limit and a 256 MiB free-space watermark. Explicit `poll_interval_seconds`, `queue_limit`, `max_instance_bytes` and `min_free_bytes` tune those bounds. Successful delivery drains promptly between polling cycles. Queue/receipt metadata also has a hard bound; retention and maintenance need an explicit site policy. No quota uses silent patient recycling.
 
-## Observed CARE relay evidence
+For local status or an authorized recovery action:
 
-`artifacts/edge/care-relay-proof.json` records the real local journey: CARE login, authorized core-device enrollment, station worklist sync, a newly acquired Explicit VR Little Endian CT C-STORE, original-hash central receipt, identical replay using the same ingestion, a real connection-refusal retry retaining the source, and clinical cancellation removing its managed local worklist. The newly imported study remained quarantined for explicit reconciliation because no trusted patient issuer was configured. It was not promoted to available. The test used a fresh `seed_imaging_edge` order and did not modify earlier seeded source orders. The final post-cutover run verified the configured ActivityDefinition protocol and recovered its exact timed-out original through authorized operator retry after the laboratory provider slot limit was increased; the failed attempt remains separately retained.
+```sh
+care-imaging-edge --config /etc/care-imaging/edge.json status
+care-imaging-edge --config /etc/care-imaging/edge.json reconcile
+care-imaging-edge --config /etc/care-imaging/edge.json retry-blocked
+```
 
-To repeat that write test in an explicitly enabled synthetic CARE process, create a new source order with the `seed_imaging_edge` management command (requires the existing private seed manifest and `CARE_IMAGING_ALLOW_SYNTHETIC_SEED=true`), then run `edge/.venv/bin/python edge/tests/care_relay.py --seed artifacts/integration/seed-a.json --order artifacts/edge/source-order.json`. It creates its own private one-hour device credential/configuration; never reuse this procedure for a clinical database. Coordinate any archive-copy/restore test window before running it.
+`reconcile` repairs a bounded local Orthanc change-history gap. `retry-blocked` is an operator action for a resolved exception; it does not bypass CARE authorization or resolve a clinical identity conflict. Normal transport retries require no upload button. Logs contain bounded stage/error types and queue counts, not raw DICOM, names or tokens.
+
+`status` reads the running queue without taking its writer lock. Stop the service before `reconcile` or `retry-blocked`, then restart it with the same configuration and state directory.
+
+## Verification
+
+Local fault/contract checks:
+
+```sh
+edge/.venv/bin/python edge/tests/test_middleware.py
+```
+
+The real native integration runner accepts a fresh, explicitly generated CARE fixture and starts the actual unattended CLI. It pulls the authorized ServiceRequest, sends generated CT instances to real upstream C-STORE and waits for every original-hash central receipt:
+
+```sh
+edge/.venv/bin/python edge/tests/care_relay.py \
+  --fixture artifacts/native-flow/fixture.json \
+  --output artifacts/native-flow/relay.json
+```
+
+The fixture and output must be newly prepared for the isolated synthetic runtime; the command refuses existing results. It leaves the native ServiceRequest active for the separate clinician Procedure/report/viewer test. Full private logs and originals stay under ignored `artifacts/`. Runtime observations are recorded only after execution; [the sanitized middleware evidence](docs/native-middleware-evidence.json) separates real network checks from injected local fault tests.
+
+The executed 2026-12-07 native run pulled the active generated ServiceRequest, excluded draft/revoked/do-not-perform siblings, accepted 16 CT instances through real upstream C-STORE and automatically obtained 16 matching SHA256/size receipts. Every ingestion was archived, with one study and no MWL/MPPS enabled. The ServiceRequest remained active for the clinician journey. The private result is `artifacts/native/relay-a.json`; it includes exact instance receipts and the unattended worker log path. The first attempt found the task-local receiver stopped; its failed log was preserved, the same receiver volume was restarted, and the successful second attempt is recorded separately. This is generated-data software evidence, not physical equipment qualification.
+
+The independent real readmission case first pointed its isolated test process at a closed loopback archive port. The actual device API returned 503 and retained the failed ingestion and original. Reposting the same original/key after restoring that test process's trusted archive endpoint automatically reused the same ingestion and produced a real verified Orthanc receipt; a third replay reused that receipt. No operator retry route was called, and no ImagingOrder or ProcedureStep was created. The one test ran in its own PostgreSQL test database; the running CARE applications were unchanged. This closes the earlier native transient-admission gap described in the historical profile, without claiming power-loss recovery.
+
+## Optional native DICOM modality worklist
+
+The default pull cache correlates acquisitions; it is not itself a scanner-facing DICOM worklist endpoint. If the scanner needs standard MWL C-FIND, install the package's `protocols` extra and enable publication plus the guarded listener in the same middleware configuration:
+
+```json
+{
+  "publish_mwl": true,
+  "mwl_host": "127.0.0.1",
+  "mwl_port": 4244,
+  "mwl_aet": "CARE_WORKLIST",
+  "mwl_allowed_aets": ["CARE_SYNTH"],
+  "mwl_allowed_cidrs": ["127.0.0.1/32"],
+  "upstream_dicom_host": "127.0.0.1",
+  "upstream_dicom_port": 4243
+}
+```
+
+These are the tested loopback settings to add to a base configuration already enrolled for station `CARE_SYNTH`. A facility deployment must bind its approved isolated interface and actual modality AE/network. AE title alone is not authentication. Enable official upstream Orthanc Worklists 1.0.0 and restrict its direct worklist access to the middleware's private upstream caller; modalities must use the guarded listener. The listener enforces expiry, station and managed native-request membership while upstream Orthanc handles standard matching. No separate service or clinical database is added.
+
+`edge/tests/native_mwl.py` exercised this optional path against the first retained active native fixture: actual C-FIND returned exactly one row with the expected patient ID, trusted issuer, accession, Study UID and station; a wrong-station query returned 0xA900. All 51 existing local original hashes and sizes remained unchanged. The owned listener was stopped and only its newly created test worklist row was removed. This validates the declared synthetic transaction, not a physical scanner or a full MWL conformance statement.
+
+## Optional protocols and remaining gates
+
+The default does not publish a separate DICOM MWL listener or start MPPS. Upstream worklist publication and its guarded listener remain explicit options for separately qualified equipment; they are not required for the native pull/upload path. MPPS and Storage Commitment experiments remain outside the default native workflow. [The dated 2026-12-04 laboratory profile](docs/historical-protocol-proof.md) preserves their exact observations and limits. Do not enable a direct stale worklist path as a shortcut around authorization or expiry.
+
+The reference filesystem's encryption is not verified. DICOM TLS/mTLS, physical equipment, Windows, power/disk loss, signed upgrade/rollback and a complete DICOM conformance statement remain clinical-release gates. The immediate-peer network check does not authenticate a device's original IP through an arbitrary proxy; use a dedicated trusted device ingress policy.
+
+A material upstream default also remains: `OverwriteInstances=false` can acknowledge a same-SOP/different-byte incoming object as AlreadyStored while retaining the first object. An ordinary change-feed consumer cannot quarantine incoming bytes already discarded by Orthanc. The central adapter rejects different-byte conflicts, but complete edge custody requires a qualified received-instance filter or equivalent supported collision policy. The current software proof does not establish complete enterprise modality conformance.

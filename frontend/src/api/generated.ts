@@ -228,6 +228,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/care_imaging/native/service-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_service_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/care_imaging/native/service-requests/{resource_id}/images/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_service_requests_images_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/care_imaging/native/service-requests/{resource_id}/key-images/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["native_service_requests_key_images_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/care_imaging/native/service-requests/{resource_id}/reports/{report_id}/fhir/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_service_requests_reports_fhir_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/care_imaging/native/service-requests/{resource_id}/reports/{report_id}/views/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_service_requests_reports_views_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/care_imaging/native/service-requests/{resource_id}/studies/{study_id}/procedure/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["native_service_requests_studies_procedure_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/care_imaging/orders/": {
         parameters: {
             query?: never;
@@ -589,6 +685,7 @@ export interface components {
             clinical_validation: boolean;
         };
         ConfigResult: {
+            workflow_mode: components["schemas"]["WorkflowModeEnum"];
             tenant: components["schemas"]["TenantSummary"];
             archive: components["schemas"]["ArchiveSummary"];
             facilities: components["schemas"]["FacilitySummary"][];
@@ -612,6 +709,8 @@ export interface components {
         };
         CredentialRequest: {
             station_aet: string;
+            /** @description Explicit authorized CARE locations for native worklist scope */
+            location_ids: string[];
             /** @default UTC */
             timezone: string;
             allowed_cidrs: string[];
@@ -650,6 +749,7 @@ export interface components {
             /** Format: uuid */
             study_id: string | null;
             receipt: components["schemas"]["CustodyReceipt"] | null;
+            retryable: boolean;
         };
         EdgeStatusRequest: {
             queue_count: number;
@@ -664,7 +764,15 @@ export interface components {
         EdgeUpload: {
             /** Format: uri */
             file: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Required in the default native profile
+             */
+            service_request_id?: string;
+            /**
+             * Format: uuid
+             * @description Legacy profile only
+             */
             step_id?: string;
         };
         FacilitySummary: {
@@ -709,6 +817,11 @@ export interface components {
             results: components["schemas"]["StudySummary"][];
         };
         IngestionInput: {
+            /**
+             * Format: uuid
+             * @description Native CARE request; exclusive with legacy order_id
+             */
+            service_request_id?: string;
             /** Format: uri */
             file: string;
             /** Format: uuid */
@@ -736,6 +849,60 @@ export interface components {
             step_id: string;
             mpps_uid: string;
             status: components["schemas"]["StatusEnum"];
+        };
+        NativeKeyImage: {
+            /** Format: uuid */
+            session_id: string;
+            /** Format: uuid */
+            report_id: string;
+            series_uid: string;
+            sop_uid: string;
+            name: string;
+            /** Format: binary */
+            image: string;
+            presentation?: string;
+            /** @default false */
+            include_measurements: boolean;
+        };
+        NativeKeyImageResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            report_id: string;
+        };
+        NativeProcedureAssociation: {
+            /** Format: uuid */
+            procedure_id: string;
+            reason?: string;
+        };
+        NativeProcedureAssociationResult: {
+            /** Format: uuid */
+            study_id: string;
+            /** Format: uuid */
+            procedure_id: string;
+        };
+        NativeRequestImages: {
+            service_request: {
+                [key: string]: unknown;
+            };
+            studies: {
+                [key: string]: unknown;
+            }[];
+            procedures: {
+                [key: string]: unknown;
+            }[];
+            associations: {
+                [key: string]: unknown;
+            }[];
+            permissions: {
+                [key: string]: unknown;
+            };
+        };
+        NativeServiceRequestWorklist: {
+            count: number;
+            results: {
+                [key: string]: unknown;
+            }[];
         };
         OrderDetail: {
             protocol_configured: boolean;
@@ -869,6 +1036,7 @@ export interface components {
          */
         StatusEnum: "IN PROGRESS" | "COMPLETED" | "DISCONTINUED";
         StudySummary: {
+            acquisition_completeness: string;
             orderless: boolean;
             reporting_supported: boolean;
             /** Format: uuid */
@@ -909,13 +1077,25 @@ export interface components {
             expires_at: string;
             dicomweb_root: string;
         };
+        /**
+         * @description * `native` - native
+         *     * `legacy` - legacy
+         * @enum {string}
+         */
+        WorkflowModeEnum: "native" | "legacy";
         WorklistRow: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            order_id: string;
+            service_request_id: string;
+            /**
+             * Format: uuid
+             * @description Legacy profile only
+             */
+            order_id?: string;
             priority: string;
-            revision: number;
+            /** @description Native ServiceRequest modified_date ISO timestamp; legacy profile uses integer revision */
+            revision: string;
             tags: components["schemas"]["WorklistTags"];
         };
         WorklistSnapshot: {
@@ -1278,6 +1458,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestionResult"];
+                };
+            };
+        };
+    };
+    native_service_requests_retrieve: {
+        parameters: {
+            query: {
+                facility: string;
+                location: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeServiceRequestWorklist"];
+                };
+            };
+        };
+    };
+    native_service_requests_images_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeRequestImages"];
+                };
+            };
+        };
+    };
+    native_service_requests_key_images_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["NativeKeyImage"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeKeyImageResult"];
+                };
+            };
+        };
+    };
+    native_service_requests_reports_fhir_retrieve: {
+        parameters: {
+            query?: {
+                format?: "fhir" | "json";
+            };
+            header?: never;
+            path: {
+                report_id: string;
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/fhir+json": {
+                        [key: string]: unknown;
+                    };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    native_service_requests_reports_views_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    native_service_requests_studies_procedure_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+                study_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeProcedureAssociation"];
+                "application/x-www-form-urlencoded": components["schemas"]["NativeProcedureAssociation"];
+                "multipart/form-data": components["schemas"]["NativeProcedureAssociation"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeProcedureAssociationResult"];
                 };
             };
         };

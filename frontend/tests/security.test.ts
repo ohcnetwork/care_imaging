@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  revokeViewerSession,
   safeViewerPath,
   trustedAPIURL,
   responseErrorMessage,
@@ -82,4 +83,49 @@ test("CARE requests cannot redirect browser credentials to arbitrary destination
   ]) {
     assert.throws(() => trustedAPIURL(path, "", origin), undefined, path);
   }
+});
+
+test("only a successful revoke asks the matching viewer tabs to clear", async (t) => {
+  const events: string[] = [];
+  const host = {
+    location: { origin },
+    localStorage: { getItem: () => null },
+    BroadcastChannel: class {
+      constructor(name: string) {
+        events.push(name);
+      }
+      postMessage(message: string) {
+        events.push(message);
+      }
+      close() {
+        events.push("closed");
+      }
+    },
+  };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: host,
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, "window"));
+  let status = 403;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status }),
+  );
+
+  await assert.rejects(revokeViewerSession("study-session"));
+  assert.deepEqual(events, []);
+  status = 204;
+  await revokeViewerSession("study-session");
+  assert.deepEqual(events, ["care-imaging-end-study-session", "end", "closed"]);
+
+  t.mock.method(host.BroadcastChannel.prototype, "postMessage", () => {
+    throw new Error("Browser blocked messaging");
+  });
+  events.length = 0;
+  await revokeViewerSession("another-session");
+  assert.deepEqual(events, ["care-imaging-end-another-session", "closed"]);
+  Reflect.deleteProperty(host, "BroadcastChannel");
+  await revokeViewerSession("unsupported");
 });

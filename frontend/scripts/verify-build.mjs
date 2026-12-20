@@ -15,6 +15,13 @@ assert.match(
   /dynamicLoadingCss\(\[/,
   "Remote must load an explicit emitted CSS array",
 );
+const sheet = entry.match(/dynamicLoadingCss\(\[["']([^"']+\.css)["']/)?.[1];
+assert(sheet, "Missing emitted imaging stylesheet");
+const css = await readFile(new URL("assets/" + sheet, output), "utf8");
+// A late .hidden in CARE's utilities layer hides the desktop patient name
+// even when the element has lg:flex. Likewise .flex overrides sm:hidden.
+assert.match(css, /@layer components\.care-imaging\s*\{/);
+assert.doesNotMatch(css, /@layer utilities\b/);
 assert(
   !entry.includes("${__federation_expose_"),
   "Federation module placeholder was not resolved",
@@ -27,18 +34,22 @@ const manifest = await readFile(
   new URL(`assets/${manifestPath.slice(2)}`, output),
   "utf8",
 );
-for (const subpath of [
-  "use-sync-external-store/shim",
-  "use-sync-external-store/shim/with-selector",
-]) {
-  assert(
-    manifest.includes(`importShared("${subpath}")`),
-    `Base UI must consume the host's official shared ${subpath} provider`,
-  );
-}
-assert(
-  !manifest.includes("require_shim("),
-  "A bundled CommonJS store shim can load a second React runtime",
+// The standard CARE host shares React but has no store-shim providers.
+const storePath = manifest.match(
+  /from "([.][/]_care-react-store-[^"]+\.js)"/,
+)?.[1];
+const store = storePath
+  ? await readFile(new URL(`assets/${storePath.slice(2)}`, output), "utf8")
+  : manifest;
+assert.match(
+  store,
+  /\{ useSyncExternalStore \} = await importShared\("react"\)/,
+);
+assert.match(store, /useSyncExternalStoreWithSelector/);
+assert.doesNotMatch(
+  manifest + store,
+  /importShared\("use-sync-external-store|require_shim\(|\brequire_react\(|react\.production\.js/,
+  "Use CARE's shared React without a second React runtime or extra host shims",
 );
 for (const notice of [
   "LICENSE",
@@ -46,6 +57,7 @@ for (const notice of [
   "CARE-UI-LICENSE",
   "LICENSES/MulanPSL-2.0.txt",
   "LICENSES/shadcn-MIT.txt",
+  "LICENSES/use-sync-external-store-MIT.txt",
 ]) {
   const content = await readFile(new URL(notice, output), "utf8");
   assert(content.trim().length > 100, `Missing distribution notice: ${notice}`);

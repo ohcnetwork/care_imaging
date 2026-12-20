@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
+import uuid
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,6 +47,8 @@ class Config:
     max_instance_bytes: int = 64 * 1024 * 1024
     min_free_bytes: int = 256 * 1024 * 1024
     ca_file: str = ""
+    poll_interval_seconds: int = 5
+    publish_mwl: bool = False
     mpps_host: str = "127.0.0.1"
     mpps_port: int = 0
     mpps_aet: str = "CARE_MPPS"
@@ -100,6 +103,8 @@ class Config:
         if (
             not re.fullmatch(r"[A-Z0-9_ -]{1,16}", config.station_aet)
             or not 1 <= config.queue_limit <= 10000
+            or not 1 <= config.poll_interval_seconds <= 300
+            or not isinstance(config.publish_mwl, bool)
         ):
             raise PolicyError("Invalid station or bounded queue policy")
         if config.mpps_port and (
@@ -115,6 +120,10 @@ class Config:
                 "MWL relay requires explicit calling AE and network allowlists"
             )
         return config
+
+    @property
+    def publishes_worklists(self):
+        return self.publish_mwl or bool(self.mwl_port)
 
     @property
     def identity(self):
@@ -140,7 +149,7 @@ class State:
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS jobs (instance_id TEXT PRIMARY KEY,state TEXT NOT NULL DEFAULT 'queued',attempts INTEGER NOT NULL DEFAULT 0,next_retry REAL NOT NULL DEFAULT 0,checksum TEXT NOT NULL DEFAULT '',byte_count INTEGER NOT NULL DEFAULT 0,receipt TEXT NOT NULL DEFAULT '',created_at REAL NOT NULL);
-            CREATE TABLE IF NOT EXISTS worklist (step_id TEXT PRIMARY KEY,local_id TEXT NOT NULL,short_id TEXT NOT NULL,study_uid TEXT NOT NULL,content_hash TEXT NOT NULL,expires_at REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS worklist (request_id TEXT PRIMARY KEY,local_id TEXT NOT NULL,short_id TEXT NOT NULL,study_uid TEXT NOT NULL,content_hash TEXT NOT NULL,expires_at REAL NOT NULL);
         """)
         self.lock = (config.state_dir / ".agent.lock").open("a+b")
         try:
@@ -158,6 +167,9 @@ class State:
             raise PolicyError(
                 "Existing edge state belongs to another trusted deployment identity"
             )
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(worklist)")}
+        if "step_id" in columns:
+            self.db.execute("ALTER TABLE worklist RENAME COLUMN step_id TO request_id")
         stale = list(config.state_dir.glob("upload-*.dcm"))
         if stale and row is None:
             self.db.close()
@@ -180,7 +192,7 @@ class State:
     def resolve_step(self, short_id):
         with closing(sqlite3.connect(self.config.state_dir / "agent.sqlite")) as db:
             row = db.execute(
-                "SELECT step_id FROM worklist WHERE short_id=?", (short_id,)
+                "SELECT request_id FROM worklist WHERE short_id=?", (short_id,)
             ).fetchone()
         return row[0] if row else None
 
@@ -221,11 +233,15 @@ class Agent:
 
     def expire_worklists(self, now=None):
         now = now or time.time()
-        for local, short_id, study_uid in self.state.db.execute(
-            "SELECT local_id,short_id,study_uid FROM worklist WHERE expires_at<=?",
+        for request_id, local, short_id, study_uid in self.state.db.execute(
+            "SELECT request_id,local_id,short_id,study_uid FROM worklist WHERE expires_at<=?",
             (now,),
         ).fetchall():
-            self.remove_worklist(local, short_id, study_uid)
+            if local or self.config.publishes_worklists:
+                self.remove_worklist(local, short_id, study_uid)
+            self.state.db.execute(
+                "DELETE FROM metadata WHERE key=?", ("request_binding:" + request_id,)
+            )
         self.state.db.execute("DELETE FROM worklist WHERE expires_at<=?", (now,))
         self.state.db.commit()
 
@@ -256,10 +272,11 @@ class Agent:
                 response.raise_for_status()
 
     def sync_worklist(self):
+        """Cache authorized native CARE requests; DICOM publication is opt-in."""
         self.expire_worklists()
         body = self.json(self.care.get("/api/care_imaging/edge/worklist/"))
         config = self.config
-        if (
+        if not isinstance(body, dict) or (
             body.get("tenant_id"),
             body.get("facility_id"),
             body.get("station_aet"),
@@ -272,105 +289,197 @@ class Agent:
         now = time.time()
         if not now - 30 <= issued <= now + 30 or not now < expiry <= now + 330:
             raise PolicyError(
-                "CARE clock or worklist lease is outside the accepted window"
+                "CARE clock or worklist expiry is outside the accepted window"
             )
         rows = body["results"]
-        if len(rows) > 500:
+        if not isinstance(rows, list) or len(rows) > 500:
             raise CapacityError("Worklist snapshot exceeds capacity")
-        current = {
-            row[0]: row[1]
-            for row in self.state.db.execute("SELECT step_id,local_id FROM worklist")
-        }
-        received = set()
+        received, studies, validated = set(), set(), []
         for row in rows:
+            if not isinstance(row, dict) or not isinstance(
+                row.get("service_request_id"), str
+            ):
+                raise PolicyError("CARE returned an invalid native order reference")
+            request_id = str(uuid.UUID(row["service_request_id"]))
+            if row["id"] != request_id or request_id in received:
+                raise PolicyError("CARE returned an invalid native order reference")
             tags = row["tags"]
-            step = tags["ScheduledProcedureStepSequence"][0]
+            if not isinstance(tags, dict):
+                raise PolicyError("CARE returned invalid worklist metadata")
+            steps = tags.get("ScheduledProcedureStepSequence")
+            if (
+                not isinstance(steps, list)
+                or len(steps) != 1
+                or not isinstance(steps[0], dict)
+            ):
+                raise PolicyError("CARE returned invalid worklist metadata")
+            step = steps[0]
+            study_uid = str(tags["StudyInstanceUID"])
             if step.get("ScheduledStationAETitle") != config.station_aet:
                 raise PolicyError("CARE returned another station worklist row")
-            step_id = row["id"]
-            received.add(step_id)
+            if not pydicom.uid.UID(study_uid).is_valid or study_uid in studies:
+                raise PolicyError("CARE returned an ambiguous study reference")
+            received.add(request_id)
+            studies.add(study_uid)
             digest = hashlib.sha256(
                 json.dumps(tags, sort_keys=True).encode()
             ).hexdigest()
+            validated.append((request_id, tags, step, study_uid, digest))
+        current = dict(
+            self.state.db.execute("SELECT request_id,local_id FROM worklist")
+        )
+        for request_id, tags, step, study_uid, digest in validated:
+            self.state.db.execute(
+                "INSERT OR REPLACE INTO metadata VALUES(?,?)",
+                (
+                    "request_binding:" + request_id,
+                    json.dumps(
+                        {
+                            name: str(tags.get(name, ""))
+                            for name in (
+                                "PatientID",
+                                "IssuerOfPatientID",
+                                "AccessionNumber",
+                            )
+                        }
+                    ),
+                ),
+            )
             previous = self.state.db.execute(
-                "SELECT content_hash,local_id FROM worklist WHERE step_id=?", (step_id,)
+                "SELECT content_hash,local_id FROM worklist WHERE request_id=?",
+                (request_id,),
             ).fetchone()
+            if not config.publishes_worklists:
+                if previous and previous[1]:
+                    self.remove_worklist(
+                        previous[1], step["ScheduledProcedureStepID"], study_uid
+                    )
+                self.state.db.execute(
+                    "INSERT OR REPLACE INTO worklist VALUES(?,?,?,?,?,?)",
+                    (
+                        request_id,
+                        "",
+                        step["ScheduledProcedureStepID"],
+                        study_uid,
+                        digest,
+                        expiry,
+                    ),
+                )
+                continue
             if previous and previous[0] == digest and previous[1]:
                 present = self.archive.get("/worklists/" + previous[1])
                 if present.status_code == 200:
                     self.state.db.execute(
-                        "UPDATE worklist SET expires_at=? WHERE step_id=?",
-                        (expiry, step_id),
+                        "UPDATE worklist SET expires_at=? WHERE request_id=?",
+                        (expiry, request_id),
                     )
                     continue
                 if present.status_code != 404:
                     present.raise_for_status()
             if previous:
                 self.remove_worklist(
-                    previous[1],
-                    step["ScheduledProcedureStepID"],
-                    tags.get("StudyInstanceUID", ""),
+                    previous[1], step["ScheduledProcedureStepID"], study_uid
                 )
-            # Persist an expiring intent before the network call. If it crashes after
-            # creation, reconciliation can remove/adopt that exact station/step/UID.
+            # The optional upstream MWL mode retains its crash-safe create intent.
             self.state.db.execute(
                 "INSERT OR REPLACE INTO worklist VALUES(?,?,?,?,?,?)",
                 (
-                    step_id,
+                    request_id,
                     "",
                     step["ScheduledProcedureStepID"],
-                    tags.get("StudyInstanceUID", ""),
+                    study_uid,
                     digest,
                     expiry,
                 ),
             )
             self.state.db.commit()
             identifiers = self.remote_worklists(
-                step["ScheduledProcedureStepID"], tags.get("StudyInstanceUID", "")
+                step["ScheduledProcedureStepID"], study_uid
             )
             if identifiers:
                 local_id = identifiers[0]
             else:
-                created = self.json(
+                local_id = self.json(
                     self.archive.post("/worklists/create", json={"Tags": tags})
-                )
-                local_id = created["ID"]
+                )["ID"]
             self.state.db.execute(
                 "INSERT OR REPLACE INTO worklist VALUES(?,?,?,?,?,?)",
                 (
-                    step_id,
+                    request_id,
                     local_id,
                     step["ScheduledProcedureStepID"],
-                    tags.get("StudyInstanceUID", ""),
+                    study_uid,
                     digest,
                     expiry,
                 ),
             )
-        for step_id, local in current.items():
-            if step_id not in received:
+        for request_id, local in current.items():
+            if request_id not in received:
                 row = self.state.db.execute(
-                    "SELECT short_id,study_uid FROM worklist WHERE step_id=?",
-                    (step_id,),
+                    "SELECT short_id,study_uid FROM worklist WHERE request_id=?",
+                    (request_id,),
                 ).fetchone()
-                self.remove_worklist(local, row[0], row[1])
+                if local or config.publishes_worklists:
+                    self.remove_worklist(local, row[0], row[1])
                 self.state.db.execute(
-                    "DELETE FROM worklist WHERE step_id=?", (step_id,)
+                    "DELETE FROM worklist WHERE request_id=?", (request_id,)
+                )
+                self.state.db.execute(
+                    "DELETE FROM metadata WHERE key=?",
+                    ("request_binding:" + request_id,),
                 )
         self.state.db.execute(
-            "INSERT OR REPLACE INTO metadata VALUES('worklist_lease',?)", (str(expiry),)
+            "INSERT OR REPLACE INTO metadata VALUES('worklist_kind',?)",
+            ("native-service-request-v1",),
         )
-        from .mwl import boot_identity
+        if config.publishes_worklists:
+            from .mwl import boot_identity
 
-        self.state.db.execute(
-            "INSERT OR REPLACE INTO metadata VALUES('worklist_deadline',?)",
-            (str(time.monotonic() + min(300, max(0, expiry - time.time()))),),
-        )
-        self.state.db.execute(
-            "INSERT OR REPLACE INTO metadata VALUES('worklist_boot',?)",
-            (boot_identity(),),
-        )
+            for key, value in {
+                "worklist_lease": str(expiry),
+                "worklist_deadline": str(
+                    time.monotonic() + min(300, max(0, expiry - time.time()))
+                ),
+                "worklist_boot": boot_identity(),
+            }.items():
+                self.state.db.execute(
+                    "INSERT OR REPLACE INTO metadata VALUES(?,?)", (key, value)
+                )
         self.state.db.commit()
         return len(rows)
+
+    def request_for_instance(self, tags):
+        native = self.state.db.execute(
+            "SELECT value FROM metadata WHERE key='worklist_kind'"
+        ).fetchone()
+        if not native or native[0] != "native-service-request-v1":
+            return None
+        rows = self.state.db.execute(
+            "SELECT request_id,study_uid FROM worklist WHERE expires_at>?",
+            (time.time(),),
+        ).fetchall()
+        issued = [
+            request_id for request_id, uid in rows if uid == str(tags.StudyInstanceUID)
+        ]
+        if len(issued) == 1:
+            return issued[0]
+        expected = {
+            name: str(getattr(tags, name, ""))
+            for name in ("PatientID", "IssuerOfPatientID", "AccessionNumber")
+        }
+        if not all(expected.values()):
+            return None
+        matches = []
+        for request_id, _ in rows:
+            saved = self.state.db.execute(
+                "SELECT value FROM metadata WHERE key=?",
+                ("request_binding:" + request_id,),
+            ).fetchone()
+            if saved and json.loads(saved[0]) == expected:
+                matches.append(request_id)
+        if len(matches) > 1:
+            raise PolicyError("Acquisition matches multiple native CARE requests")
+        return matches[0] if matches else None
 
     def reconcile_instances(self):
         snapshot = self.json(self.archive.get("/changes", params={"last": ""}))
@@ -488,11 +597,8 @@ class Agent:
             )
             self.state.db.commit()
             tags = pydicom.dcmread(target, stop_before_pixels=True, defer_size=1024)
-            found = self.state.db.execute(
-                "SELECT step_id FROM worklist WHERE study_uid=?",
-                (str(tags.StudyInstanceUID),),
-            ).fetchone()
-            payload = {"step_id": found[0]} if found else {}
+            request_id = self.request_for_instance(tags)
+            payload = {"service_request_id": request_id} if request_id else {}
             key = hashlib.sha256(
                 f"{self.config.identity}:{instance}:{checksum}".encode()
             ).hexdigest()
@@ -506,6 +612,15 @@ class Agent:
             body = self.json(response)
             receipt = body.get("receipt")
             state = "review"
+            if body.get("retryable") is True and receipt is None:
+                attempts = min(attempts + 1, 10**9)
+                delay = min(300, 2 ** min(attempts, 8)) + secrets.randbelow(1000) / 1000
+                self.state.db.execute(
+                    "UPDATE jobs SET state='retry',attempts=?,next_retry=?,receipt=? WHERE instance_id=?",
+                    (attempts, time.time() + delay, json.dumps(body), instance),
+                )
+                self.state.db.commit()
+                return True
             if receipt:
                 if (
                     receipt.get("archive_id"),
@@ -534,14 +649,14 @@ class Agent:
             CapacityError,
             OSError,
         ) as error:
-            attempts += 1
+            attempts = min(attempts + 1, 10**9)
             delay = min(300, 2 ** min(attempts, 8)) + secrets.randbelow(1000) / 1000
             permanent = isinstance(error, (PolicyError, CapacityError)) or (
                 isinstance(error, httpx.HTTPStatusError)
                 and 400 <= error.response.status_code < 500
                 and error.response.status_code != 429
             )
-            state = "blocked" if attempts >= 10 or permanent else "retry"
+            state = "blocked" if permanent else "retry"
             self.state.db.execute(
                 "UPDATE jobs SET state=?,attempts=?,next_retry=? WHERE instance_id=?",
                 (state, attempts, time.time() + delay, instance),

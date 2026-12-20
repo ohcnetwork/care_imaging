@@ -26,7 +26,14 @@ Figtree/Geist fonts with their exact SIL OFL notices. No upstream OHIF runtime,
 geometry, loader or session code is forked. Remove the redundant child
 `window.close()` control; the actual CARE End session action remains authoritative.
 
-## Demonstrated federation gap and generic host change
+## Current integration
+
+CARE FE exposes React through federation. The plugin uses that provider
+for both the native store hook and the official selector by compiling the
+Base UI store imports to ESM at build time. The [current reporting
+host](../../host-changes/care_fe/README.md) requires no shim providers.
+
+## Historical federation gap and host workaround
 
 The first actual-host browser run caught a blank plugin. Base UI's store utility
 imports the official CommonJS `use-sync-external-store` adapters. Their internal

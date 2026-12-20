@@ -34,3 +34,6 @@ The unmodified state-variant CSS is from shadcn 4.23.1's dist/tailwind.css,
 installed in the pinned CARE host. Its MIT copyright and grant are retained in
 LICENSES/shadcn-MIT.txt. Fonts and theme values are inherited from the host; this
 remote does not bundle additional fonts or override global theme variables.
+
+React’s use-sync-external-store selector is included under the MIT license.
+See LICENSES/use-sync-external-store-MIT.txt.

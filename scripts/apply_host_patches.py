@@ -9,6 +9,7 @@ of commit timestamps and local committer identities.
 import argparse
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,9 +30,18 @@ def apply(name, integration, check_only):
         if check_only:
             raise RuntimeError(f"Missing isolated {name} worktree")
         target.parent.mkdir(parents=True, exist_ok=True)
-        git(
-            reference, "worktree", "add", "--detach", str(target), series["base_commit"]
-        )
+        # The reporting integration can advance independently of the frozen
+        # discovery checkout. Never retarget that checkout or its worktrees.
+        host = json.loads((ROOT / "hosts.lock.json").read_text())[name]
+        base = series["base_commit"]
+        if base == host["commit"]:
+            git(reference, "worktree", "add", "--detach", str(target), base)
+        else:
+            with tempfile.TemporaryDirectory(dir=target.parent) as staging:
+                git(staging, "init", "--quiet")
+                git(staging, "fetch", "--no-tags", "--depth=1", host["url"], base)
+                git(staging, "checkout", "--quiet", "--detach", base)
+                Path(staging).rename(target)
     if git(target, "status", "--porcelain"):
         raise RuntimeError(
             f"Refusing to change dirty {name} worktree; preserve and review its edits"

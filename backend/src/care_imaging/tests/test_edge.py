@@ -14,6 +14,7 @@ BASE = "/api/care_imaging/"
 
 
 @override_settings(
+    CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
     CARE_IMAGING_TENANT_ID="edge-test-a",
     CARE_IMAGING_ARCHIVE_ID="test-archive",
     CARE_IMAGING_ARCHIVE_URL="https://archive.invalid",

@@ -148,11 +148,17 @@ def shared_react_evidence(page):
         return { versions, module };
       }
       const react = await provider('react');
-      const shim = await provider('use-sync-external-store/shim');
       const reactHook = react.module.useSyncExternalStore ?? react.module.default?.useSyncExternalStore;
-      const shimHook = shim.module.useSyncExternalStore ?? shim.module.default?.useSyncExternalStore;
-      return { react_versions:react.versions, shim_versions:shim.versions,
-        native_use_sync_external_store_is_shared: typeof reactHook === 'function' && reactHook === shimHook };
+      const entry = performance.getEntriesByType("resource").find(({name}) => {
+        const url = new URL(name);
+        return url.origin === location.origin &&
+          url.pathname.includes("/assets/_care-react-store-") && url.pathname.endsWith(".js");
+      });
+      if (!entry) throw new Error("Imaging did not load the React store adapter");
+      const store = await import(entry.name);
+      return { react_versions: react.versions,
+        native_use_sync_external_store_is_shared:
+          typeof reactHook === "function" && Object.values(store).includes(reactHook) };
     }""")
     assert evidence["native_use_sync_external_store_is_shared"], evidence
     return evidence

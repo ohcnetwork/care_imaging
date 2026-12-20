@@ -91,6 +91,7 @@ class Command(BaseCommand):
                 Facility,
                 external_id=fixed_id("facility"),
                 name="CARE Medical Centre · Synthetic",
+                address="Radiology training centre · Demonstration data only",
                 created_by=user,
             )
         identifier_config, _ = PatientIdentifierConfig.objects.get_or_create(

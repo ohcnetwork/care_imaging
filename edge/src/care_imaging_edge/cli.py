@@ -5,12 +5,46 @@ import json
 import os
 import sqlite3
 import time
+from contextlib import closing
 
 import httpx
 
 from .agent import Agent, CapacityError, Config, PolicyError
-from .mpps import MppsStore, start_mpps
-from .mwl import start_mwl
+
+RECOVERABLE = (
+    httpx.HTTPError,
+    sqlite3.Error,
+    OSError,
+    ValueError,
+    KeyError,
+    PolicyError,
+    CapacityError,
+)
+
+
+def run_cycle(agent, mpps_store=None):
+    """A failed poll or status update must not stop an existing upload queue."""
+    results, errors = {}, []
+    operations = [
+        ("discovery", agent.discover),
+        ("worklist", agent.sync_worklist),
+        ("upload", agent.transfer_one),
+    ]
+    if mpps_store is not None:
+        operations.append(("mpps", lambda: agent.forward_mpps(mpps_store)))
+    operations.append(("status", agent.status))
+    for stage, operation in operations:
+        try:
+            results[stage] = operation()
+        except RECOVERABLE as error:
+            errors.append({"stage": stage, "error_type": type(error).__name__})
+    return {
+        "event": "cycle_partial" if errors else "cycle_complete",
+        "worklist_count": results.get("worklist"),
+        "instance_transferred": bool(results.get("upload")),
+        "queue_count": results.get("status", {}).get("queue_count"),
+        "errors": errors,
+    }
 
 
 def main():
@@ -22,11 +56,33 @@ def main():
     )
     args = parser.parse_args()
     config = Config.read(args.config)
+    if args.command == "status":
+        database = config.state_dir / "agent.sqlite"
+        rows = []
+        if database.exists():
+            with closing(
+                sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)
+            ) as reader:
+                rows = reader.execute(
+                    "SELECT state,COUNT(*) FROM jobs GROUP BY state"
+                ).fetchall()
+        print(
+            json.dumps(
+                {
+                    "event": "local_status",
+                    "initialized": database.exists(),
+                    "jobs": dict(rows),
+                }
+            )
+        )
+        return
     agent = Agent(config)
-    store = MppsStore(config.state_dir / "mpps.sqlite", agent.state.resolve_step)
+    store = None
     server = None
     mwl_server = None
     if config.mwl_port:
+        from .mwl import start_mwl
+
         mwl_server = start_mwl(
             state_dir=config.state_dir,
             station_aet=config.station_aet,
@@ -39,6 +95,9 @@ def main():
             upstream_port=config.upstream_dicom_port,
         )
     if config.mpps_port:
+        from .mpps import MppsStore, start_mpps
+
+        store = MppsStore(config.state_dir / "mpps.sqlite", agent.state.resolve_step)
         server = start_mpps(
             store,
             host=config.mpps_host,
@@ -61,13 +120,8 @@ def main():
             agent.state.db.commit()
             print(json.dumps({"event": "operator_retry_queued"}))
             return
-        if args.command == "status":
-            rows = agent.state.db.execute(
-                "SELECT state,COUNT(*) FROM jobs GROUP BY state"
-            ).fetchall()
-            print(json.dumps({"event": "local_status", "jobs": dict(rows)}))
-            return
         while True:
+            result = {"instance_transferred": False}
             try:
                 refreshed = Config.read(args.config)
                 if refreshed.identity != config.identity:
@@ -77,33 +131,11 @@ def main():
                 agent.care.headers["Authorization"] = (
                     "ImagingDevice " + refreshed.care_token
                 )
-                agent.expire_worklists()
-                agent.discover()
-                count = agent.sync_worklist()
-                transferred = agent.transfer_one()
-                relayed = agent.forward_mpps(store)
-                metrics = agent.status()
-                print(
-                    json.dumps(
-                        {
-                            "event": "cycle_complete",
-                            "worklist_count": count,
-                            "instance_transferred": transferred,
-                            "mpps_relayed": relayed,
-                            "queue_count": metrics["queue_count"],
-                        }
-                    ),
-                    flush=True,
-                )
-            except (
-                httpx.HTTPError,
-                sqlite3.Error,
-                OSError,
-                ValueError,
-                KeyError,
-                PolicyError,
-                CapacityError,
-            ) as error:
+                result = run_cycle(agent, store)
+                print(json.dumps(result), flush=True)
+                if args.command == "once" and result["errors"]:
+                    raise SystemExit(1)
+            except RECOVERABLE as error:
                 # Never print payloads, patient names, signed URLs or credentials.
                 print(
                     json.dumps(
@@ -115,7 +147,9 @@ def main():
                     raise SystemExit(1) from None
             if args.command == "once":
                 break
-            time.sleep(5)
+            time.sleep(
+                1 if result["instance_transferred"] else config.poll_interval_seconds
+            )
     finally:
         if server:
             server.shutdown()

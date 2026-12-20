@@ -143,6 +143,25 @@ class CareTenantIsolation(unittest.TestCase):
             self.identities["b"]["pixel_hash"],
         )
 
+    def test_native_request_images_resolve_only_their_deployment_archive(self):
+        def images(tenant):
+            seed = self.identities[tenant]["seed"]
+            _, _, body = self.request(
+                tenant,
+                f"/api/care_imaging/native/service-requests/{seed['service_request_id']}/images/",
+                authenticated=True,
+            )
+            return {row["id"] for row in json.loads(body)["studies"]}
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a, b = list(pool.map(images, ("a", "b")))
+        own_a = self.identities["a"]["seed"]["study_id"]
+        own_b = self.identities["b"]["seed"]["study_id"]
+        self.assertIn(own_a, a)
+        self.assertIn(own_b, b)
+        self.assertNotIn(own_b, a)
+        self.assertNotIn(own_a, b)
+
     def test_wrong_origin_jwt_is_denied_even_with_same_user_uuid(self):
         for tenant, foreign in (("a", "b"), ("b", "a")):
             with self.subTest(tenant=tenant):

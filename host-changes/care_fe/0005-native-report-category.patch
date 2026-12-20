@@ -1,0 +1,160 @@
+From 69f128921c3bfd7c0558dfe08d1635b0dae9441f Mon Sep 17 00:00:00 2001
+From: Bodhish Thomas <bodhish@gmail.com>
+Date: Mon, 7 Dec 2026 07:48:56 +0000
+Subject: [PATCH] Derive new report department from service request
+ classification
+
+---
+ plugins/diagnosticReportCategory.test.ts      | 32 +++++++++++++++++++
+ .../components/DiagnosticReportForm.tsx       | 10 ++----
+ .../ServiceRequestReportWorkflow.tsx          |  1 +
+ .../components/diagnosticReportCategory.ts    | 24 ++++++++++++++
+ .../components/diagnosticReportFormTypes.ts   |  6 +++-
+ 5 files changed, 65 insertions(+), 8 deletions(-)
+ create mode 100644 plugins/diagnosticReportCategory.test.ts
+ create mode 100644 src/pages/Facility/services/serviceRequests/components/diagnosticReportCategory.ts
+
+diff --git a/plugins/diagnosticReportCategory.test.ts b/plugins/diagnosticReportCategory.test.ts
+new file mode 100644
+index 0000000..9a421a3
+--- /dev/null
++++ b/plugins/diagnosticReportCategory.test.ts
+@@ -0,0 +1,32 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++
++import { getDiagnosticReportCategory } from "../src/pages/Facility/services/serviceRequests/components/diagnosticReportCategory";
++import type { ServiceRequestReadSpec } from "../src/types/emr/serviceRequest/serviceRequest";
++
++const category = (value: string) => value as ServiceRequestReadSpec["category"];
++
++test("imaging requests create reports in the host Radiology service section", () => {
++  assert.deepEqual(getDiagnosticReportCategory(category("imaging")), {
++    system: "http://terminology.hl7.org/CodeSystem/v2-0074",
++    code: "RAD",
++    display: "Radiology",
++  });
++});
++
++test("laboratory requests retain the existing Laboratory service section", () => {
++  assert.deepEqual(getDiagnosticReportCategory(category("laboratory")), {
++    system: "http://terminology.hl7.org/CodeSystem/v2-0074",
++    code: "LAB",
++    display: "Laboratory",
++  });
++});
++
++test("other existing classifications retain the compatibility default", () => {
++  for (const value of ["counselling", "surgical_procedure", "education"]) {
++    assert.deepEqual(
++      getDiagnosticReportCategory(category(value)),
++      getDiagnosticReportCategory(category("laboratory")),
++    );
++  }
++});
+diff --git a/src/pages/Facility/services/serviceRequests/components/DiagnosticReportForm.tsx b/src/pages/Facility/services/serviceRequests/components/DiagnosticReportForm.tsx
+index d0e21f9..950d435 100644
+--- a/src/pages/Facility/services/serviceRequests/components/DiagnosticReportForm.tsx
++++ b/src/pages/Facility/services/serviceRequests/components/DiagnosticReportForm.tsx
+@@ -12,6 +12,7 @@ import { Status as ServiceRequestStatus } from "@/types/emr/serviceRequest/servi
+ import mutate from "@/Utils/request/mutate";
+ 
+ import { CreateDiagnosticReportForm } from "./CreateDiagnosticReportForm";
++import { getDiagnosticReportCategory } from "./diagnosticReportCategory";
+ import { getDiagnosticReportCreationState } from "./diagnosticReportCreation";
+ import { DiagnosticReportFormProps } from "./diagnosticReportFormTypes";
+ import { DiagnosticReportItem } from "./DiagnosticReportItem";
+@@ -29,6 +30,7 @@ export function DiagnosticReportForm({
+   disableEdit,
+   facilityId,
+   serviceRequestStatus,
++  serviceRequestCategory,
+   onReportSaved,
+ }: DiagnosticReportFormProps) {
+   const { t } = useTranslation();
+@@ -77,15 +79,9 @@ export function DiagnosticReportForm({
+       return;
+     }
+ 
+-    const category: Code = {
+-      code: "LAB",
+-      display: "Laboratory",
+-      system: "http://terminology.hl7.org/CodeSystem/v2-0074",
+-    };
+-
+     createDiagnosticReport({
+       status: DiagnosticReportStatus.preliminary,
+-      category,
++      category: getDiagnosticReportCategory(serviceRequestCategory),
+       service_request: serviceRequestId,
+       code: code || undefined,
+     });
+diff --git a/src/pages/Facility/services/serviceRequests/components/ServiceRequestReportWorkflow.tsx b/src/pages/Facility/services/serviceRequests/components/ServiceRequestReportWorkflow.tsx
+index 148dc55..ea8d262 100644
+--- a/src/pages/Facility/services/serviceRequests/components/ServiceRequestReportWorkflow.tsx
++++ b/src/pages/Facility/services/serviceRequests/components/ServiceRequestReportWorkflow.tsx
+@@ -77,6 +77,7 @@ export function ServiceRequestReportWorkflow({
+             specimens={request.specimens || []}
+             disableEdit={disableEdit}
+             serviceRequestStatus={request.status}
++            serviceRequestCategory={request.category}
+             onReportSaved={setExpandedReport}
+           />
+         </div>
+diff --git a/src/pages/Facility/services/serviceRequests/components/diagnosticReportCategory.ts b/src/pages/Facility/services/serviceRequests/components/diagnosticReportCategory.ts
+new file mode 100644
+index 0000000..b51a04f
+--- /dev/null
++++ b/src/pages/Facility/services/serviceRequests/components/diagnosticReportCategory.ts
+@@ -0,0 +1,24 @@
++import type { Code } from "@/types/base/code/code";
++import type { ServiceRequestReadSpec } from "@/types/emr/serviceRequest/serviceRequest";
++
++/**
++ * ServiceRequest.category is a clinical classification; DiagnosticReport.category
++ * uses the host's HL7 v2-0074 diagnostic service sections value set instead.
++ * Preserve the existing Laboratory default for other classifications until their
++ * report department mappings are specified separately.
++ */
++export function getDiagnosticReportCategory(
++  category: ServiceRequestReadSpec["category"],
++): Code {
++  return category === "imaging"
++    ? {
++        code: "RAD",
++        display: "Radiology",
++        system: "http://terminology.hl7.org/CodeSystem/v2-0074",
++      }
++    : {
++        code: "LAB",
++        display: "Laboratory",
++        system: "http://terminology.hl7.org/CodeSystem/v2-0074",
++      };
++}
+diff --git a/src/pages/Facility/services/serviceRequests/components/diagnosticReportFormTypes.ts b/src/pages/Facility/services/serviceRequests/components/diagnosticReportFormTypes.ts
+index ee39e98..3e49d3c 100644
+--- a/src/pages/Facility/services/serviceRequests/components/diagnosticReportFormTypes.ts
++++ b/src/pages/Facility/services/serviceRequests/components/diagnosticReportFormTypes.ts
+@@ -3,7 +3,10 @@ import { Interpretation } from "@/types/base/qualifiedRange/qualifiedRange";
+ import { DiagnosticReportRead } from "@/types/emr/diagnosticReport/diagnosticReport";
+ import { ObservationStatus } from "@/types/emr/observation/observation";
+ import { ObservationDefinitionRead } from "@/types/emr/observationDefinition/observationDefinition";
+-import { Status as ServiceRequestStatus } from "@/types/emr/serviceRequest/serviceRequest";
++import {
++  ServiceRequestReadSpec,
++  Status as ServiceRequestStatus,
++} from "@/types/emr/serviceRequest/serviceRequest";
+ import { SpecimenRead } from "@/types/emr/specimen/specimen";
+ import { SpecimenDefinitionRead } from "@/types/emr/specimenDefinition/specimenDefinition";
+ 
+@@ -22,6 +25,7 @@ export interface DiagnosticReportFormProps {
+   specimens: SpecimenRead[];
+   disableEdit: boolean;
+   serviceRequestStatus: ServiceRequestStatus;
++  serviceRequestCategory: ServiceRequestReadSpec["category"];
+   onReportSaved: (report: SavedReportSignal) => void;
+ }
+ 
+-- 
+2.56.1
+

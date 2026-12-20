@@ -6,6 +6,15 @@ deployment tool. It never calls CARE's plugin installer, changes an existing
 deployment's plugin list, resets databases, deletes volumes, resets Git edits,
 publishes artifacts or opens public archive ports.
 
+The current frontend defaults to CARE's native ServiceRequest/report workflow,
+with one image action. Historical custom worklists are retained in source but
+are not registered. The prepared synthetic host now has an explicit trusted
+patient issuer per deployment, and native order modality is configured through
+the private tenant-bound protocol file. See the
+[native journey guide](../../tests/e2e/native-workflow.md) and
+[middleware setup](../../edge/README.md). Existing seed records are preserved;
+this change does not rerun or reset them.
+
 ```sh
 bash scripts/integration.sh setup
 bash scripts/integration.sh up
@@ -37,9 +46,11 @@ populated deployment requires an independently reviewed synthetic copy/cutover;
 On a fresh supported Linux workspace with Docker, Git, uv, Node 24, native
 libmagic (Debian/Ubuntu `libmagic1`) and network access, setup uses the existing verified component commands to:
 
-1. Fetch the exact CARE/FE reference commits and apply their separately reviewed
-   patch series into isolated `integration/` worktrees. Dirty or unexpected
-   revisions are refused, never reset.
+1. Fetch the pinned CARE and CARE FE discovery references. The
+   [native reporting frontend](../../host-changes/care_fe/README.md) uses a
+   separate checkout of the reporting commit in `integration/care_fe`. Apply
+   only the patches listed in each integration manifest. Setup stops on a
+   dirty checkout or an unexpected revision and preserves existing work.
 2. Install the proof lock and the host's exact Pipenv dependencies using the
    host bootstrap script, verify real native MIME detection, then start only the
    synthetic PostgreSQL/Redis profile.

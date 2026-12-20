@@ -1,0 +1,89 @@
+{
+  "scope": "Executed generated-data Linux middleware checks; not clinical validation or representative equipment conformance",
+  "primary_native_relay": {
+    "timestamp_utc": "2026-12-07T09:34:43.821601+00:00",
+    "status": "passed",
+    "native_request_pulled_by_unattended_cli": true,
+    "draft_revoked_do_not_perform_absent": true,
+    "c_store_status": "0x0000",
+    "automatically_uploaded_originals": 16,
+    "all_central_receipt_hashes_and_sizes_match": true,
+    "source_images_automatically_deleted": false,
+    "default_publishes_mwl": false,
+    "default_starts_mpps": false,
+    "source_service_request_left_active_for_clinician_flow": true
+  },
+  "primary_private_artifact": "artifacts/native/relay-a-4.json",
+  "earlier_successful_private_artifacts": [
+    "artifacts/native/relay-a.json",
+    "artifacts/native/relay-a-2.json",
+    "artifacts/native/relay-a-3.json"
+  ],
+  "real_transient_readmission": {
+    "timestamp_utc": "2026-12-07T08:56:11.758382+00:00",
+    "status": "passed",
+    "scope": "Generated real PostgreSQL/device API authentication, actual closed-port HTTP failure, real private Orthanc storage; running CARE and original clinical databases untouched",
+    "test_database": "test_care_imaging_native_retry",
+    "first_admission_http_status": 503,
+    "first_ingestion_failed_and_original_retained": true,
+    "same_key_and_original_automatically_reused_same_ingestion": true,
+    "operator_retry_route_called": false,
+    "recovered_state": "archived",
+    "real_archive_sha256_verified": true,
+    "third_replay_same_receipt": true,
+    "ingestion_count": 1,
+    "receipt_count": 1,
+    "parallel_imaging_order_or_procedure_step_created": false,
+    "native_service_request_left_active": true
+  },
+  "real_transient_readmission_log": "artifacts/native/retry-live-execution-attempt2.log",
+  "optional_native_dicom_worklist": {
+    "timestamp_utc": "2026-12-07T09:10:29.320574+00:00",
+    "status": "passed",
+    "scope": "Generated native CARE request and actual official Orthanc Worklists1.0.0 plus guarded pynetdicom C-FIND; not representative equipment conformance",
+    "source_fixture": "artifacts/native/source-a.json",
+    "optional_explicit_configuration": true,
+    "default_base_changed": false,
+    "native_service_request_id_is_worklist_reference": true,
+    "c_find_final_status": "0x0000",
+    "matching_rows": 1,
+    "patient_id_issuer_accession_study_and_station_verified": true,
+    "wrong_station_rejected": "0xA900",
+    "source_native_request_left_active": true,
+    "existing_original_count": 51,
+    "all_existing_original_hashes_and_sizes_unchanged": true,
+    "private_config": "artifacts/edge/native-mwl-6be15e3baf9c48eb91bd45d78a7701a0/agent.json"
+  },
+  "local_fault_and_contract_tests": {
+    "command": "edge/.venv/bin/python edge/tests/test_middleware.py",
+    "tests_passed": 7,
+    "scope": "Real local SQLite and injected HTTP contract/fault responses; real CARE/Orthanc proofs are separate above"
+  },
+  "base_package": {
+    "wheel_built": true,
+    "license_and_notice_included": true,
+    "installed_without_pynetdicom": true,
+    "installed_default_cli_import_and_help_passed": true,
+    "tested_wheel_sha256": "f408b8665797552024685e2fdbd372f05b7c8d523341136464d5dbb06a5dceac",
+    "protocol_dependency_optional": true
+  },
+  "local_receiver_capacity": {
+    "previous_laboratory_quota_mib": 1,
+    "native_laboratory_quota_mib": 16,
+    "mode": "Reject",
+    "preexisting_source_instances_verified_byte_exact": 19,
+    "configuration_backup": "artifacts/edge/orthanc-before-native-quota.json",
+    "hash_manifest": "artifacts/edge/native-before-quota-expand.json",
+    "central_services_restarted_for_this_change": false
+  },
+  "retained_failed_receiver_start_log": "artifacts/native/relay-execution-20261207.log",
+  "retained_failed_test_runner_label_log": "artifacts/native/retry-live-execution.log",
+  "remaining_gates": [
+    "actual equipment qualification",
+    "encrypted edge volume verification",
+    "DICOM TLS/mTLS",
+    "power/disk-loss recovery",
+    "same-SOP/different-byte incoming Orthanc custody filtering",
+    "Windows and signed upgrade/rollback"
+  ]
+}

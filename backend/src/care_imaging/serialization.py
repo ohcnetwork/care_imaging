@@ -30,8 +30,12 @@ def study_summary(study):
         "acquisition_date": study.acquisition_date,
         "patient": person(study.patient),
         "facility": facility(study.facility),
-        "orderless": not study.order_links.exists(),
-        "reporting_supported": study.order_links.exists(),
+        "acquisition_completeness": study.provenance.get(
+            "acquisition_completeness", "unconfirmed"
+        ),
+        "orderless": not (study.order_links.exists() or study.clinical_links.exists()),
+        "reporting_supported": study.order_links.exists()
+        or study.clinical_links.exists(),
         "created_at": study.created_date,
         "updated_at": study.summary_updated_at,
         "held": study.holds.filter(active=True).exists(),

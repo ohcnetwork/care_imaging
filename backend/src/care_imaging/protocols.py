@@ -8,6 +8,7 @@ import uuid
 
 from rest_framework.exceptions import ValidationError
 
+from .profiles import SOP_CLASSES
 from .tenancy import ConfigurationUnavailable, setting, tenant_id
 
 
@@ -50,10 +51,11 @@ def protocol_map():
             if (
                 str(uuid.UUID(identifier)) != identifier
                 or not isinstance(protocol, dict)
-                or protocol != {"modality": "CT"}
+                or set(protocol) != {"modality"}
+                or protocol["modality"] not in SOP_CLASSES
             ):
                 raise ValueError("Unsupported protocol")
-            result[identifier] = "CT"
+            result[identifier] = protocol["modality"]
         return result
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise ConfigurationUnavailable() from error

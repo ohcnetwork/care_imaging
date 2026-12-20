@@ -4,6 +4,13 @@ from django.urls import path
 from . import views
 from .viewer import DICOMwebView, ViewerConfigView
 from .edge_urls import edge_urlpatterns
+from .key_images import NativeKeyImageView
+from .imaging_bundle import ReportViews, ReportBundle
+from .native import (
+    NativeRequestImagesView,
+    NativeProcedureAssociationView,
+    NativeWorklistView,
+)
 
 urlpatterns = [
     path("config/", views.ConfigView.as_view()),
@@ -65,3 +72,31 @@ urlpatterns = [
 
 
 urlpatterns += edge_urlpatterns
+
+
+urlpatterns += [
+    path("native/service-requests/", NativeWorklistView.as_view()),
+    path(
+        "native/service-requests/<uuid:resource_id>/images/",
+        NativeRequestImagesView.as_view(),
+    ),
+    path(
+        "native/service-requests/<uuid:resource_id>/key-images/",
+        NativeKeyImageView.as_view(),
+    ),
+    path(
+        "native/service-requests/<uuid:resource_id>/studies/<uuid:study_id>/procedure/",
+        NativeProcedureAssociationView.as_view(),
+    ),
+]
+
+urlpatterns += [
+    path(
+        "native/service-requests/<uuid:resource_id>/reports/<uuid:report_id>/views/",
+        ReportViews.as_view(),
+    ),
+    path(
+        "native/service-requests/<uuid:resource_id>/reports/<uuid:report_id>/fhir/",
+        ReportBundle.as_view(),
+    ),
+]

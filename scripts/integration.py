@@ -592,8 +592,6 @@ def setup(selected):
         {
             "REACT_CARE_API_URL": "",
             "REACT_ENABLED_APPS": "care/care_imaging_fe@/plugs/care_imaging_fe/assets/remoteEntry.js",
-            "REACT_SENTRY_DSN": "",
-            "REACT_SENTRY_ENVIRONMENT": "",
             "REACT_ALLOWED_LOCALES": "en",
         }
     )

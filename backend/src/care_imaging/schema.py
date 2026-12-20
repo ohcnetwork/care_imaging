@@ -22,6 +22,7 @@ class Assignee(s.Serializer):
 
 
 class StudySummary(s.Serializer):
+    acquisition_completeness = s.CharField()
     orderless = s.BooleanField()
     reporting_supported = s.BooleanField()
     id = s.UUIDField()
@@ -111,6 +112,9 @@ class CreateOrderInput(s.Serializer):
 
 
 class IngestionInput(s.Serializer):
+    service_request_id = s.UUIDField(
+        required=False, help_text="Native CARE request; exclusive with legacy order_id"
+    )
     file = s.FileField()
     order_id = s.UUIDField(required=False)
     facility_id = s.UUIDField(required=False)
@@ -197,6 +201,7 @@ class Capabilities(s.Serializer):
 
 
 class ConfigResult(s.Serializer):
+    workflow_mode = s.ChoiceField(choices=["native", "legacy"])
     tenant = TenantSummary()
     archive = ArchiveSummary()
     facilities = FacilitySummary(many=True)

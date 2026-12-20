@@ -17,6 +17,7 @@ import { useImaging, useImagingQuery } from "../../context";
 import {
   imagingPath,
   request,
+  revokeViewerSession,
   safeViewerPath,
   segment,
 } from "../../api/client";
@@ -178,22 +179,14 @@ export function Viewer({
     onSuccess: async (data) => {
       safeViewerPath(data.launch_path, window.location.origin);
       if (session && session.id !== data.id)
-        await request(
-          imagingPath(`viewer-sessions/${segment(session.id)}/revoke/`),
-          { method: "POST", body: {} },
-        );
+        await revokeViewerSession(session.id);
       setSession(data);
       setLoaded(false);
     },
   });
   const end = useMutation({
     mutationFn: () =>
-      session
-        ? request(
-            imagingPath(`viewer-sessions/${segment(session.id)}/revoke/`),
-            { method: "POST", body: {} },
-          )
-        : Promise.resolve(null),
+      session ? revokeViewerSession(session.id) : Promise.resolve(),
     onSuccess: () => {
       setSession(null);
       setLoaded(false);

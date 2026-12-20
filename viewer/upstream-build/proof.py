@@ -62,6 +62,12 @@ def main():
             if url.scheme in {"http", "https"} and url.netloc != allowed_origin:
                 external.append({"origin": url.netloc, "type": route.request.resource_type})
                 route.abort()
+            elif "/frames/" in url.path:
+                # Chromium's DevTools response.body() can convert multipart bytes
+                # to UTF-8. Hash the exact binary response delivered to the loader.
+                raw = route.fetch(max_redirects=0)
+                frame_objects.append(raw)
+                route.fulfill(response=raw)
             else:
                 route.continue_()
 
@@ -72,7 +78,6 @@ def main():
             path = urlsplit(result.url).path
             if "/frames/" in path:
                 frames.append({"status": result.status, "path": path})
-                frame_objects.append(result)
             if result.status >= 400:
                 http_errors.append({"status": result.status, "path": path})
 
@@ -86,7 +91,7 @@ def main():
         page.goto(args.base + launch, wait_until="domcontentloaded", timeout=60000)
         try:
             page.get_by_test_id("care-ohif-workstation").wait_for(timeout=60000)
-            page.wait_for_function("""() => Array.from(document.querySelectorAll('canvas')).some(c => {
+            page.wait_for_function("""() => Array.from(document.querySelectorAll('[data-testid="dicom-viewport"] canvas')).some(c => {
               if(c.width < 200 || c.height < 200) return false;
               const ctx=c.getContext('2d'); if(!ctx) return false;
               const d=ctx.getImageData(0,0,c.width,c.height).data; const levels=new Set();
@@ -112,9 +117,11 @@ def main():
             page.mouse.click(box["x"] + box["width"] * .4, box["y"] + box["height"] * .45)
             page.mouse.move(box["x"] + box["width"] * .6, box["y"] + box["height"] * .45, steps=10)
             page.mouse.click(box["x"] + box["width"] * .6, box["y"] + box["height"] * .45)
-            page.get_by_text("Length 1", exact=False).wait_for(timeout=10000)
+            length = page.locator(".care-mark").filter(has_text="Length · Image 2")
+            length.wait_for(timeout=10000)
+            assert "mm" in length.inner_text(), "Calibrated measurement missing"
             page.get_by_role("button", name="Clear measurements", exact=True).click()
-            assert not page.get_by_text("Length 1", exact=False).count()
+            length.wait_for(state="detached", timeout=3000)
             mpr_evidence = None
             if args.mpr:
                 page.get_by_role("button", name="MPR", exact=True).click()
@@ -175,7 +182,7 @@ def main():
                 # expiry/revocation is verified separately with server-side tests.
                 page.clock.fast_forward(301000)
                 page.get_by_role("alert").filter(has_text="session has expired").wait_for(timeout=5000)
-                assert viewport.evaluate("element => getComputedStyle(element).visibility") == "hidden"
+                assert viewport.count() == 0, "Expired session retained the image viewport"
                 assert not page.locator("canvas").count(), "Expired session retained a rendered canvas"
                 assert not errors and not console, {"page_errors": errors, "console": console}
             report = {"timestamp": datetime.now(UTC).isoformat(), "ohif": "3.13.18", "cornerstone": "5.6.8",

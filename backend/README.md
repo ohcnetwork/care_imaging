@@ -12,6 +12,29 @@ core patches under `host-changes/`. App startup requires the generic
 successful JWT logout signal are supplied by those core changes. This is not a
 claim of compatibility with an unpatched released CARE version.
 
+## Native CARE flow (default)
+
+CARE owns the worklist (`ServiceRequest`), requested procedure
+(`ActivityDefinition`), performed documentation (`Procedure`) and reporting
+(`DiagnosticReport`). Imaging stores only technical DICOM identifiers, study
+associations, receipts and scoped viewer grants. It creates no parallel
+ImagingOrder or ProcedureStep in the default flow.
+
+The narrow native endpoints are described in
+[contracts/native-workflow.md](../contracts/native-workflow.md). The middleware
+pulls eligible requests from explicitly enrolled CARE locations and uploads
+originals automatically. Trusted issuer, patient and accession must match the
+explicit authorized request. A verified receipt makes the currently received
+images retrievable; it does not establish acquisition completeness or complete
+a clinical Procedure. Conflicts stay quarantined.
+
+Staff use CARE's own Procedure form and report editor. Associating a Procedure
+requires the same patient/encounter/facility and CARE clinical write permission.
+Final report provenance freezes the current receipt and Procedure snapshot;
+late images do not rewrite a final report. The original custom workflow remains
+compatible for existing records, with new automatic fulfillment creation only
+when `CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=true` is explicitly configured.
+
 Imaging modality is configured by trusted ActivityDefinition UUID, never inferred
 from a clinical title or accepted from an API caller. Set `CARE_IMAGING_PROTOCOLS`
 in server settings, or `CARE_IMAGING_PROTOCOLS_FILE` to a private regular file
@@ -22,12 +45,11 @@ with mode `0600`, containing:
 ```
 
 Only the validated CT profile is accepted. A missing mapping produces an explicit
-unconfigured order (`modality: ""`, `protocol_configured: false`); scheduling,
-ordered ingestion and edge worklists require configuration. Invalid files or a
-different tenant binding fail closed. After changing configuration, run
-`reconcile_imaging_orders` to synchronize operational caches. Worklists always
-read clinical priority from the core ServiceRequest, including when a core bulk
-update bypasses signals.
+unconfigured protocol; native ingestion and edge worklists require explicit
+configuration. Invalid files or a different tenant binding fail closed. Native
+worklists read current eligibility and priority directly from ServiceRequest.
+`reconcile_imaging_orders` is a historical operational-cache command and is not
+needed for native polling.
 
 The ordinary viewer session authorizes scoped metadata, frames, bulk pixels and
 rendered images. Original instance, series and study WADO export is denied and
@@ -61,6 +83,15 @@ Required administrator settings/environment variables are
 never returned by APIs. Use separate CARE processes, clinical databases, signing
 keys, Redis/broker namespaces, archive databases/buckets and service credentials
 per tenant. No request selector or DICOM identifier can choose a deployment.
+
+Set `CARE_IMAGING_PATIENT_ID_ISSUER` to the deployment's trusted worklist patient
+issuer. Native automatic matching refuses to guess an issuer. Enroll explicit
+location UUIDs with a device credential; a facility alone is insufficient scope.
+
+## Preserved custom-workflow behavior
+
+The following describes historical APIs and records retained for compatibility.
+These worklists and the custom editor are not registered by the default frontend.
 
 The API includes clinical fulfillment/scheduling/assignment/QC, verified manual
 imports, order and patient-only reconciliation, study review/finalization,

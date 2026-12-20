@@ -1,5 +1,10 @@
 # Integrated local build review
 
+This review records the earlier custom imaging workflow. The user subsequently
+requested the simpler native CARE workflow in ADR 0009. Its screenshots, video,
+test totals and performance measurements retain their original scope; they are
+not evidence for the new default frontend or automatic middleware recovery.
+
 The new package runs inside isolated, actual CARE backend/frontend hosts. It
 does not replace an existing installation. All clinical records and images in
 this workspace were generated for this task. Source-repository publication was

@@ -56,6 +56,7 @@ class IngestionIntegrityTests(CareAPITestBase):
         secrets = json.loads((PROFILE / "secrets.json").read_text())
         archive = secrets["archives"]["a"]
         cls.profile = override_settings(
+            CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
             CARE_IMAGING_TENANT_ID="security-ingestion",
             CARE_IMAGING_ARCHIVE_ID="security-archive",
             CARE_IMAGING_ARCHIVE_URL=archive["url"],

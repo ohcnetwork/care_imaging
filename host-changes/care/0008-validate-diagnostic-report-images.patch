@@ -1,0 +1,660 @@
+From d91f2d8197fe9e7e4b05f0ea1a0229ce2cd42f26 Mon Sep 17 00:00:00 2001
+From: Codex <codex@local.invalid>
+Date: Sun, 13 Dec 2026 01:51:17 +0530
+Subject: [PATCH] Validate inline report images and preserve report revision
+ attachments and guard draft saves
+
+---
+ care/emr/api/viewsets/diagnostic_report.py    |  62 ++++-
+ care/emr/models/diagnostic_report.py          |  57 ++++
+ care/emr/models/file_upload.py                |  41 ++-
+ care/emr/resources/diagnostic_report/spec.py  |   2 +
+ care/emr/tests/test_diagnostic_report_api.py  |  10 +-
+ .../tests/test_diagnostic_report_images.py    | 251 ++++++++++++++++++
+ .../tests/test_diagnostic_report_integrity.py |  10 +-
+ care/emr/utils/file_manager.py                |  12 +
+ 8 files changed, 432 insertions(+), 13 deletions(-)
+ create mode 100644 care/emr/tests/test_diagnostic_report_images.py
+
+diff --git a/care/emr/api/viewsets/diagnostic_report.py b/care/emr/api/viewsets/diagnostic_report.py
+index 7aea7c5..dbc5e88 100644
+--- a/care/emr/api/viewsets/diagnostic_report.py
++++ b/care/emr/api/viewsets/diagnostic_report.py
+@@ -1,6 +1,9 @@
++import logging
+ from copy import deepcopy
+ from typing import Literal
++from uuid import UUID
+ 
++from botocore.exceptions import BotoCoreError, ClientError
+ from django.db import transaction
+ from django_filters import rest_framework as filters
+ from drf_spectacular.utils import extend_schema
+@@ -18,7 +21,8 @@ from care.emr.api.viewsets.base import (
+     EMRUpdateMixin,
+ )
+ from care.emr.api.viewsets.encounter_authz_base import EncounterBasedAuthorizationBase
+-from care.emr.models.diagnostic_report import DiagnosticReport
++from care.emr.models.diagnostic_report import REPORT_IMAGE, DiagnosticReport
++from care.emr.models.file_upload import FileUpload
+ from care.emr.models.observation import Observation
+ from care.emr.models.observation_definition import ObservationDefinition
+ from care.emr.models.patient import Patient
+@@ -41,6 +45,51 @@ from care.emr.utils.compute_observation_interpretation import (
+ from care.security.authorization.base import AuthorizationController
+ from care.utils.shortcuts import get_object_or_404
+ 
++logger = logging.getLogger(__name__)
++
++
++def _copy_inline_images(source, successor, images, actor):
++    """Each revision owns its storage objects, even when a figure appears twice."""
++    copies = {}
++    for image in images:
++        copies[image.external_id] = FileUpload.objects.create(
++            name=image.name,
++            file_type=image.file_type,
++            file_category=image.file_category,
++            associating_id=str(successor.external_id),
++            internal_name=f"figure{image.get_extension()}",
++            upload_completed=True,
++            meta=deepcopy(image.meta),
++            created_by=actor,
++            updated_by=actor,
++        )
++
++    def remap(match):
++        original = match["file_id"]
++        replacement = copies[UUID(original)].external_id
++        return match[0].replace(
++            f"care-report-image:{original}", f"care-report-image:{replacement}"
++        )
++
++    successor.conclusion = REPORT_IMAGE.sub(remap, source.conclusion)
++    successor.save(update_fields=["conclusion"])
++    copied = []
++    try:
++        for image in images:
++            destination = copies[image.external_id]
++            image.files_manager.copy_object(image, destination)
++            copied.append(destination)
++    except (BotoCoreError, ClientError, OSError) as error:
++        # The database transaction rolls back. Only discard new storage keys.
++        for destination in copied:
++            try:
++                destination.files_manager.delete_object(destination)
++            except (BotoCoreError, ClientError, OSError):
++                logger.exception("Could not discard a failed amendment's image copy")
++        raise ValidationError(
++            "Could not copy the report images for amendment"
++        ) from error
++
+ 
+ class UpsertObservationRequest(BaseModel):
+     observation: ObservationUpdateSpec
+@@ -120,6 +169,12 @@ class DiagnosticReportViewSet(
+                 "You do not have permission to write this diagnostic report"
+             )
+ 
++        if (
++            getattr(request_obj, "expected_modified_date", None) is not None
++            and request_obj.expected_modified_date != model_instance.modified_date
++        ):
++            raise ValidationError("This report changed. Reopen it before saving.")
++
+     @transaction.atomic
+     def handle_update(self, instance, request_data):
+         # Deserialize only after locking current persisted state. A concurrent
+@@ -241,6 +296,7 @@ class DiagnosticReportViewSet(
+             raise ValidationError("Only a final diagnostic report can be amended")
+         if DiagnosticReport._base_manager.filter(supersedes=source).exists():  # noqa: SLF001
+             raise ValidationError("This report already has an amendment")
++        images = source.inline_image_files(source.conclusion)
+         successor = DiagnosticReport.objects.create(
+             facility=source.facility,
+             patient=source.patient,
+@@ -250,7 +306,7 @@ class DiagnosticReportViewSet(
+             category=deepcopy(source.category),
+             code=deepcopy(source.code),
+             note=source.note,
+-            conclusion=source.conclusion,
++            conclusion=None if images else source.conclusion,
+             supersedes=source,
+             revision=source.revision + 1,
+             amendment_reason=params.reason,
+@@ -288,4 +344,6 @@ class DiagnosticReportViewSet(
+             if clone.parent in copied:
+                 clone.parent = copied[clone.parent].external_id
+                 clone.save(update_fields=["parent"])
++        if images:
++            _copy_inline_images(source, successor, images, request.user)
+         return Response(self.serialize_retrieve(successor), status=201)
+diff --git a/care/emr/models/diagnostic_report.py b/care/emr/models/diagnostic_report.py
+index b0513ea..e5aa3c5 100644
+--- a/care/emr/models/diagnostic_report.py
++++ b/care/emr/models/diagnostic_report.py
+@@ -1,3 +1,7 @@
++import re
++from html import unescape
++from uuid import UUID
++
+ from django.core.exceptions import ValidationError
+ from django.db import models, transaction
+ 
+@@ -5,6 +9,25 @@ from care.emr.models.base import EMRBaseModel
+ from care.emr.registries.diagnostic_report import DiagnosticReportValidationRegistry
+ from care.utils.time_util import care_now
+ 
++# The editor persists only the attachment UUID and presentation settings.
++# An escaped bracket in the single-line caption must not terminate the image.
++REPORT_IMAGE = re.compile(
++    r"!\[(?:[^\[\]\\\r\n]|\\[^\r\n])*\]\(care-report-image:"
++    r"(?P<file_id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
++    r"/(?:25|50|75|100)/(?:left|center|right)\)"
++)
++
++
++def report_image_ids(conclusion):
++    text = conclusion or ""
++    images = [UUID(match["file_id"]) for match in REPORT_IMAGE.finditer(text)]
++    # Markdown readers can decode entities or escapes in destinations. Only
++    # accept canonical references, so all resolved files were checked here.
++    decoded = unescape(text).replace(r"\:", ":").replace(r"\-", "-")
++    if len(images) != decoded.lower().count("care-report-image:"):
++        raise ValidationError("Invalid inline report image reference")
++    return set(images)
++
+ 
+ class DiagnosticReport(EMRBaseModel):
+     facility = models.ForeignKey(
+@@ -65,6 +88,32 @@ class DiagnosticReport(EMRBaseModel):
+         "external_id",
+     )
+ 
++    def inline_image_files(self, conclusion):
++        """Resolve references while holding the report lock, always before file locks."""
++        from care.emr.models.file_upload import FileUpload
++
++        identifiers = report_image_ids(conclusion)
++        if not identifiers:
++            return []
++        files = list(
++            FileUpload.objects.select_for_update()
++            .filter(
++                file_type="diagnostic_report",
++                associating_id=str(self.external_id),
++                external_id__in=identifiers,
++                upload_completed=True,
++                is_archived=False,
++            )
++            .order_by("pk")
++        )
++        if len(files) != len(identifiers) or any(
++            not f.is_raster_image() for f in files
++        ):
++            raise ValidationError(
++                "Inline images must be completed, unarchived images attached to this report"
++            )
++        return files
++
+     def save(self, *args, **kwargs):
+         with transaction.atomic():
+             previous = (
+@@ -72,6 +121,14 @@ class DiagnosticReport(EMRBaseModel):
+                 if self.pk
+                 else None
+             )
++            fields = kwargs.get("update_fields")
++            # A status-only approval can carry an out-of-date in-memory conclusion.
++            conclusion = (
++                previous.conclusion
++                if previous and fields is not None and "conclusion" not in fields
++                else self.conclusion
++            )
++            self.inline_image_files(conclusion)
+             if previous and previous.status == "final":
+                 if any(
+                     getattr(previous, key) != getattr(self, key)
+diff --git a/care/emr/models/file_upload.py b/care/emr/models/file_upload.py
+index e71837f..44dbeaf 100644
+--- a/care/emr/models/file_upload.py
++++ b/care/emr/models/file_upload.py
+@@ -1,14 +1,24 @@
+ import time
+ from uuid import uuid4
+ 
+-from django.db import models
++from django.core.exceptions import ValidationError
++from django.db import models, transaction
+ 
+ from care.emr.models import EMRBaseModel
++from care.emr.models.diagnostic_report import DiagnosticReport, report_image_ids
+ from care.emr.utils.file_manager import S3FilesManager
+ from care.users.models import User
+ from care.utils.csp.config import BucketType
+ from care.utils.models.validators import parse_file_extension
+ 
++RASTER_MIME_TYPES = {
++    ".jpg": "image/jpeg",
++    ".jpeg": "image/jpeg",
++    ".png": "image/png",
++    ".gif": "image/gif",
++    ".webp": "image/webp",
++}
++
+ 
+ class FileUpload(EMRBaseModel):
+     name = models.CharField(max_length=2000)
+@@ -36,6 +46,10 @@ class FileUpload(EMRBaseModel):
+         extensions = parse_file_extension(self.internal_name)
+         return f".{'.'.join(extensions)}" if extensions else ""
+ 
++    def is_raster_image(self):
++        mime = RASTER_MIME_TYPES.get(self.get_extension().lower())
++        return bool(mime and self.meta.get("mime_type") == mime)
++
+     def save(self, *args, **kwargs):
+         """
+         Create a random internal name to internally manage the file
+@@ -47,4 +61,27 @@ class FileUpload(EMRBaseModel):
+             if self.internal_name and (extension := self.get_extension()):
+                 internal_name = f"{internal_name}{extension}"
+             self.internal_name = internal_name
+-        return super().save(*args, **kwargs)
++        if self.file_type != "diagnostic_report":
++            return super().save(*args, **kwargs)
++
++        # All file endpoints, including late upload completion and archive, take
++        # the same parent lock as approval before writing an attachment.
++        with transaction.atomic():
++            report = (
++                DiagnosticReport.objects.select_for_update()
++                .filter(external_id=self.associating_id)
++                .first()
++            )
++            if not report or report.status == "final":
++                raise ValidationError(
++                    "Cannot change files on a final diagnostic report"
++                )
++            if (
++                self.pk
++                and (self.is_archived or self.deleted or not self.upload_completed)
++                and self.external_id in report_image_ids(report.conclusion)
++            ):
++                raise ValidationError(
++                    "Remove the image from the report and save before archiving it"
++                )
++            return super().save(*args, **kwargs)
+diff --git a/care/emr/resources/diagnostic_report/spec.py b/care/emr/resources/diagnostic_report/spec.py
+index 2deb3f8..65106f1 100644
+--- a/care/emr/resources/diagnostic_report/spec.py
++++ b/care/emr/resources/diagnostic_report/spec.py
+@@ -49,6 +49,8 @@ class DiagnosticReportCreateSpec(DiagnosticReportSpecBase):
+ 
+ 
+ class DiagnosticReportUpdateSpec(DiagnosticReportSpecBase):
++    __exclude__ = [*DiagnosticReportSpecBase.__exclude__, "expected_modified_date"]
++    expected_modified_date: datetime.datetime | None = None
+     status: DiagnosticReportStatusChoices | None = None
+ 
+ 
+diff --git a/care/emr/tests/test_diagnostic_report_api.py b/care/emr/tests/test_diagnostic_report_api.py
+index b33c4ff..daa4c2d 100644
+--- a/care/emr/tests/test_diagnostic_report_api.py
++++ b/care/emr/tests/test_diagnostic_report_api.py
+@@ -48,7 +48,7 @@ class DiagnosticReportAPITestCases(CareAPITestBase):
+             status=ServiceRequestStatusChoices.active.value,
+             intent=choice(list(ServiceRequestIntentChoices)).value,
+             priority=choice(list(ServiceRequestPriorityChoices)).value,
+-            category=choice(list(ActivityDefinitionCategoryOptions)).value,
++            category=ActivityDefinitionCategoryOptions.laboratory.value,
+         )
+         self.permission = [
+             DiagnosticReportPermissions.can_write_diagnostic_report.name,
+@@ -187,7 +187,7 @@ class DiagnosticReportAPITestCases(CareAPITestBase):
+             status=ServiceRequestStatusChoices.active.value,
+             intent=choice(list(ServiceRequestIntentChoices)).value,
+             priority=choice(list(ServiceRequestPriorityChoices)).value,
+-            category=choice(list(ActivityDefinitionCategoryOptions)).value,
++            category=ActivityDefinitionCategoryOptions.laboratory.value,
+         )
+         data = self.generate_diagnostic_report_data(
+             service_request=str(another_service_request.external_id)
+@@ -354,7 +354,7 @@ class DiagnosticReportAPITestCases(CareAPITestBase):
+             status=ServiceRequestStatusChoices.active.value,
+             intent=choice(list(ServiceRequestIntentChoices)).value,
+             priority=choice(list(ServiceRequestPriorityChoices)).value,
+-            category=choice(list(ActivityDefinitionCategoryOptions)).value,
++            category=ActivityDefinitionCategoryOptions.laboratory.value,
+         )
+         diagnostic_report_2 = self.create_diagnostic_report(
+             service_request=another_service_request
+@@ -410,7 +410,7 @@ class DiagnosticReportAPITestCases(CareAPITestBase):
+             status=ServiceRequestStatusChoices.active.value,
+             intent=choice(list(ServiceRequestIntentChoices)).value,
+             priority=choice(list(ServiceRequestPriorityChoices)).value,
+-            category=choice(list(ActivityDefinitionCategoryOptions)).value,
++            category=ActivityDefinitionCategoryOptions.laboratory.value,
+         )
+         self.create_diagnostic_report(service_request=another_service_request)
+         self.client.force_authenticate(user=self.user)
+@@ -762,7 +762,7 @@ class DiagnosticReportUpsertObservationAPITestCases(CareAPITestBase):
+             status=ServiceRequestStatusChoices.active.value,
+             intent=choice(list(ServiceRequestIntentChoices)).value,
+             priority=choice(list(ServiceRequestPriorityChoices)).value,
+-            category=choice(list(ActivityDefinitionCategoryOptions)).value,
++            category=ActivityDefinitionCategoryOptions.laboratory.value,
+         )
+         self.permission = [
+             DiagnosticReportPermissions.can_write_diagnostic_report.name,
+diff --git a/care/emr/tests/test_diagnostic_report_images.py b/care/emr/tests/test_diagnostic_report_images.py
+new file mode 100644
+index 0000000..53391e7
+--- /dev/null
++++ b/care/emr/tests/test_diagnostic_report_images.py
+@@ -0,0 +1,251 @@
++import base64
++from concurrent.futures import ThreadPoolExecutor
++from threading import Event
++from unittest.mock import patch
++from uuid import uuid4
++
++from django.core.exceptions import ValidationError
++from django.db import close_old_connections, transaction
++from django.test import TransactionTestCase
++from django.urls import reverse
++
++from care.emr.models.diagnostic_report import DiagnosticReport
++from care.emr.models.file_upload import FileUpload
++from care.emr.tests.test_diagnostic_report_integrity import make_report
++from care.utils.tests.base import CareAPITestBase
++
++
++def image_for(report, **overrides):
++    values = {
++        "name": "Axial CT",
++        "internal_name": "image.png",
++        "file_type": "diagnostic_report",
++        "file_category": "unspecified",
++        "associating_id": str(report.external_id),
++        "upload_completed": True,
++        "meta": {
++            "mime_type": "image/png",
++            "care_imaging": {"receipt_id": str(uuid4())},
++        },
++    }
++    return FileUpload.objects.create(**{**values, **overrides})
++
++
++def figure(image):
++    return rf"![CT \[axial\]](care-report-image:{image.external_id}/75/center)"
++
++
++class DiagnosticReportImageTests(CareAPITestBase):
++    def setUp(self):
++        super().setUp()
++        self.user = self.create_super_user()
++        self.client.force_authenticate(self.user)
++        self.category = {
++            "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
++            "code": "RAD",
++            "display": "Radiology",
++        }
++        self.report = make_report(status="preliminary", category=self.category)
++        self.image = image_for(self.report)
++        self.params = {
++            "patient_external_id": self.report.patient.external_id,
++            "external_id": self.report.external_id,
++        }
++        self.url = reverse("diagnostic_report-detail", kwargs=self.params)
++        storage = patch("care.emr.utils.file_manager.boto3.client")
++        self.addCleanup(storage.stop)
++        self.storage = storage.start().return_value
++        self.storage.generate_presigned_url.return_value = (
++            "https://storage.example.test/read"
++        )
++
++    def save(self, **values):
++        return self.client.patch(
++            self.url, {"category": self.category, **values}, format="json"
++        )
++
++    def archive(self, image):
++        return self.client.post(
++            reverse("files-archive", args=[image.external_id]),
++            {"archive_reason": "Replaced image"},
++            format="json",
++        )
++
++    def test_stale_draft_cannot_overwrite_a_second_writer(self):
++        when = self.report.modified_date.isoformat()
++        good = self.save(conclusion="Newer draft", expected_modified_date=when)
++        self.assertEqual(good.status_code, 200, good.data)
++        stale = self.save(conclusion="Stale draft", expected_modified_date=when)
++        self.assertEqual(stale.status_code, 400, stale.data)
++        self.report.refresh_from_db()
++        self.assertEqual(self.report.conclusion, "Newer draft")
++
++    def test_save_inline_image_then_remove_before_archiving(self):
++        self.assertEqual(self.save(conclusion=figure(self.image)).status_code, 200)
++        self.assertEqual(self.archive(self.image).status_code, 400)
++        self.image.refresh_from_db()
++        self.assertFalse(self.image.is_archived)
++        self.assertEqual(self.save(conclusion="Text only").status_code, 200)
++        self.assertEqual(self.archive(self.image).status_code, 200)
++        self.assertEqual(self.save(conclusion=figure(self.image)).status_code, 400)
++        self.assertEqual(self.save(status="final").status_code, 200)
++
++    def test_generic_draft_upload_can_be_completed_and_inserted(self):
++        response = self.client.post(
++            reverse("files-list"),
++            {
++                "original_name": "exam.jpg",
++                "name": "Exam",
++                "mime_type": "image/jpeg",
++                "file_type": "diagnostic_report",
++                "file_category": "unspecified",
++                "associating_id": str(self.report.external_id),
++            },
++            format="json",
++        )
++        self.assertEqual(response.status_code, 200, response.data)
++        image = FileUpload.objects.get(external_id=response.data["id"])
++        self.assertEqual(self.save(conclusion=figure(image)).status_code, 400)
++        complete = reverse("files-mark-upload-completed", args=[image.external_id])
++        self.assertEqual(self.client.post(complete).status_code, 200)
++        self.assertEqual(self.save(conclusion=figure(image)).status_code, 200)
++
++    def test_invalid_references_are_not_saved(self):
++        valid = figure(self.image)
++        other = make_report(status="preliminary")
++        for ref in (
++            figure(image_for(other)),
++            figure(image_for(self.report, file_type="patient")),
++            figure(image_for(self.report, upload_completed=False)),
++            figure(image_for(self.report, meta={"mime_type": "image/svg+xml"})),
++            figure(image_for(self.report, internal_name="image.pdf")),
++            valid.replace(str(self.image.external_id), "not-a-uuid"),
++            valid.replace("image:", "image&#58;"),
++            valid.replace("image:", r"image\:"),
++            valid.replace("75/center", "20/center"),
++            valid.replace("75/center", "75/justify"),
++            valid[:-1],
++        ):
++            with self.subTest(ref=ref):
++                response = self.save(conclusion=f"{valid}\n\n{ref}")
++                self.assertEqual(response.status_code, 400, response.data)
++
++    def test_text_update_and_status_only_approval_recheck_existing_images(self):
++        self.assertEqual(self.save(conclusion=figure(self.image)).status_code, 200)
++        # Simulate a stale imported attachment or an out-of-band change.
++        FileUpload.objects.filter(pk=self.image.pk).update(is_archived=True)
++        self.assertEqual(self.save(note="Re-read").status_code, 400)
++        self.assertEqual(self.save(status="final").status_code, 400)
++        self.report.status = "final"
++        with self.assertRaises(ValidationError):
++            self.report.save(update_fields=["status"])
++        self.report.refresh_from_db()
++        self.assertEqual(self.report.status, "preliminary")
++
++    def test_final_report_blocks_all_file_mutations_but_allows_reading(self):
++        pending = image_for(self.report, upload_completed=False)
++        extra = image_for(self.report)
++        self.assertEqual(
++            self.save(conclusion=figure(self.image), status="final").status_code, 200
++        )
++        url = reverse("files-detail", args=[self.image.external_id])
++        self.assertEqual(self.client.get(url).status_code, 200)
++        self.assertEqual(
++            self.client.put(url, {"name": "New name"}, format="json").status_code, 400
++        )
++        self.assertEqual(self.archive(extra).status_code, 400)
++        complete = reverse("files-mark-upload-completed", args=[pending.external_id])
++        self.assertEqual(self.client.post(complete).status_code, 400)
++        upload = {
++            "original_name": "new.png",
++            "name": "Late file",
++            "mime_type": "image/png",
++            "file_type": "diagnostic_report",
++            "file_category": "unspecified",
++            "associating_id": str(self.report.external_id),
++        }
++        create = self.client.post(reverse("files-list"), upload, format="json")
++        self.assertEqual(create.status_code, 400, create.data)
++        upload["file_data"] = base64.b64encode(b"%PDF-1.4\n%%EOF").decode()
++        upload["original_name"] = "new.pdf"
++        direct = self.client.post(reverse("files-upload-file"), upload, format="json")
++        self.assertEqual(direct.status_code, 400, direct.data)
++        self.storage.put_object.assert_not_called()
++        pending.refresh_from_db()
++        self.assertFalse(pending.upload_completed)
++
++    def test_amendment_copies_each_image_once_and_preserves_captions_and_source(self):
++        original = figure(self.image)
++        text = f"{original}\n\n{original.replace('75/center', '25/right')}"
++        self.assertEqual(self.save(conclusion=text, status="final").status_code, 200)
++        response = self.client.post(
++            reverse("diagnostic_report-amend", kwargs=self.params),
++            {"reason": "Add context"},
++            format="json",
++        )
++        self.assertEqual(response.status_code, 201, response.data)
++        successor = DiagnosticReport.objects.get(supersedes=self.report)
++        clone = FileUpload.objects.get(associating_id=str(successor.external_id))
++        self.assertNotEqual(clone.internal_name, self.image.internal_name)
++        self.assertEqual(clone.meta, self.image.meta)
++        self.storage.copy_object.assert_called_once()
++        self.assertEqual(
++            successor.conclusion,
++            text.replace(str(self.image.external_id), str(clone.external_id)),
++        )
++        self.report.refresh_from_db()
++        self.assertEqual(self.report.conclusion, text)
++
++    def test_failed_amendment_rolls_back_and_never_removes_source_keys(self):
++        second = image_for(self.report)
++        text = f"{figure(self.image)}\n\n{figure(second)}"
++        self.assertEqual(self.save(conclusion=text, status="final").status_code, 200)
++        self.storage.copy_object.side_effect = [{}, OSError("Storage unavailable")]
++        response = self.client.post(
++            reverse("diagnostic_report-amend", kwargs=self.params),
++            {"reason": "Add context"},
++            format="json",
++        )
++        self.assertEqual(response.status_code, 400, response.data)
++        self.assertFalse(
++            DiagnosticReport.objects.filter(supersedes=self.report).exists()
++        )
++        self.storage.delete_object.assert_called_once()
++        removed_key = self.storage.delete_object.call_args.kwargs["Key"]
++        self.assertEqual(
++            removed_key, self.storage.copy_object.call_args_list[0].kwargs["Key"]
++        )
++        self.assertFalse(
++            removed_key.endswith((self.image.internal_name, second.internal_name))
++        )
++
++
++class ReportImageConcurrencyTests(TransactionTestCase):
++    def test_stale_archive_is_serialized_against_approval(self):
++        report = make_report(status="preliminary")
++        image = image_for(report)
++        started = Event()
++
++        def archive():
++            close_old_connections()
++            try:
++                stale = FileUpload.objects.get(pk=image.pk)
++                stale.is_archived = True
++                started.set()
++                try:
++                    stale.save(update_fields=["is_archived"])
++                except ValidationError:
++                    return "blocked"
++                return "archived"
++            finally:
++                close_old_connections()
++
++        with ThreadPoolExecutor(max_workers=1) as pool:
++            with transaction.atomic():
++                report.status = "final"
++                report.save()
++                result = pool.submit(archive)
++                self.assertTrue(started.wait(timeout=10))
++            self.assertEqual(result.result(timeout=10), "blocked")
++        image.refresh_from_db()
++        self.assertFalse(image.is_archived)
+diff --git a/care/emr/tests/test_diagnostic_report_integrity.py b/care/emr/tests/test_diagnostic_report_integrity.py
+index e786711..e47c8f7 100644
+--- a/care/emr/tests/test_diagnostic_report_integrity.py
++++ b/care/emr/tests/test_diagnostic_report_integrity.py
+@@ -43,20 +43,22 @@ class DiagnosticReportIntegrityTests(CareAPITestBase):
+         self.encounter = self.create_encounter(
+             patient=self.patient, facility=self.facility, organization=organization
+         )
++        # Exercise generic report integrity without a dependency on an
++        # imaging archive. Imaging finalization needs a verified source.
+         self.order = self.create_service_request(
+             patient=self.patient,
+             facility=self.facility,
+             encounter=self.encounter,
+-            title="Synthetic imaging order",
++            title="Synthetic laboratory order",
+             status="active",
+             intent="order",
+             priority="routine",
+-            category="imaging",
++            category="laboratory",
+         )
+         self.category = {
+             "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+-            "code": "RAD",
+-            "display": "Radiology",
++            "code": "LAB",
++            "display": "Laboratory",
+         }
+         self.report = baker.make(
+             DiagnosticReport,
+diff --git a/care/emr/utils/file_manager.py b/care/emr/utils/file_manager.py
+index 449b111..6ce8cc7 100644
+--- a/care/emr/utils/file_manager.py
++++ b/care/emr/utils/file_manager.py
+@@ -78,6 +78,18 @@ class S3FilesManager(FileManager):
+             **kwargs,
+         )
+ 
++    def copy_object(self, source, destination):
++        config, bucket_name = get_client_config(self.bucket_type)
++        s3 = boto3.client("s3", **config)
++        return s3.copy_object(
++            Bucket=bucket_name,
++            Key=f"{destination.file_type}/{destination.internal_name}",
++            CopySource={
++                "Bucket": bucket_name,
++                "Key": f"{source.file_type}/{source.internal_name}",
++            },
++        )
++
+     def get_object(self, file_obj, **kwargs):
+         config, bucket_name = get_client_config(self.bucket_type)
+         s3 = boto3.client("s3", **config)
