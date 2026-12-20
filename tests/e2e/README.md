@@ -1,42 +1,40 @@
-# Local CARE browser journeys
+# Native CARE browser workflow
 
-These scripts accept only the generated, loopback CARE integration profile.
-They use actual CARE authentication, clinical resources, uploads, archive
-receipts and UI controls. No endpoint or image response is mocked.
+Start with the [native workflow guide](native-workflow.md) to prepare a
+generated CARE order and transfer its study through the facility middleware.
+Use only the isolated loopback deployments. The test updates the Procedure,
+approves a report and completes the synthetic ServiceRequest.
 
-To record the ordered walkthrough after the local integration is ready:
+After the relay verifies the upload, run the browser test from the repository
+root with the matching fixture and receipt.
 
 ```sh
 .venv/bin/python -m playwright install ffmpeg
-.venv/bin/python tests/e2e/integrated_workflow.py \
-  --seed artifacts/integration/seed-a.json \
-  --output artifacts/demo/recording \
-  --record-video
+.venv/bin/python tests/e2e/native_workflow.py \
+  --fixture artifacts/native/source-a.json \
+  --relay artifacts/native/relay-a.json \
+  --output artifacts/native/workflow
 ```
 
-Authentication happens in a browser context without recording. Its browser
-storage state transfers only in memory to a fresh recording context; passwords
-are never typed on camera and the state is not written to a file. Both contexts
-use `Asia/Kolkata`. The recording starts in CARE at 1440 × 1000, uses the real
-ordered workflow, and adds paced CT stack/MPR navigation scenes after QC. It creates a
-fresh synthetic clinical order and study, preserving earlier runs.
+The test signs in before recording and transfers session state in memory.
+It uses real CARE authentication, clinical resources, archive receipts and
+OHIF frames. Results are written to `artifacts/native/workflow/result.json`.
 
-On success the ignored output directory contains `walkthrough.webm`,
-`walkthrough.vtt` with observed step timestamps, and `video-recording.json`
-with authentication safeguards, geometry checks and the video SHA256. The
-raw recorder output remains in `raw-video/`. A failed run is labeled
-`walkthrough-failed.webm`; do not present it as a successful demonstration.
+On success, the `video/` subdirectory contains `walkthrough.webm`,
+`walkthrough.vtt` and `video-recording.json`. A failed run produces
+`walkthrough-failed.webm`.
 
-For browser playback, preserve the raw WebM and convert without speed changes:
+To convert a successful recording for browser playback, preserve the raw WebM.
 
 ```sh
-ffmpeg -i artifacts/demo/recording/walkthrough.webm \
+cd artifacts/native/workflow/video
+ffmpeg -i walkthrough.webm \
   -c:v libx264 -pix_fmt yuv420p -crf 20 -preset medium \
-  -movflags +faststart -an artifacts/demo/care-imaging-workflow.mp4
-ffmpeg -v error -i artifacts/demo/care-imaging-workflow.mp4 -f null -
+  -movflags +faststart -an care-imaging-workflow.mp4
+ffmpeg -v error -i care-imaging-workflow.mp4 -f null -
 ```
 
-Review representative actual frames as well as the successful test result.
-Videos, screenshots, private synthetic credentials and browser state are not
-repository publication artifacts. The committed control-verification summary
-is [careui-workflow-local.json](../../docs/evidence/careui-workflow-local.json).
+Review the result and representative frames. Keep recordings, screenshots,
+credentials and browser state out of Git. The [native workflow evidence](../../docs/evidence/native-care-local.json)
+and [earlier custom workflow evidence](../../docs/evidence/careui-workflow-local.json)
+describe separate test runs.

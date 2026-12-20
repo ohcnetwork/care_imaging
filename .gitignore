@@ -2,6 +2,11 @@
 node_modules/
 artifacts/
 .env
+.env.local
+.env.*.local
+.DS_Store
+.ruff_cache/
+.eslintcache
 __pycache__/
 *.pyc
 .pytest_cache/

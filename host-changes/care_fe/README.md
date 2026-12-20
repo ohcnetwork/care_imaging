@@ -9,23 +9,23 @@ The imaging plugin uses the reporting features in the following CARE FE pull req
 | [17609](https://github.com/ohcnetwork/care_fe/pull/17609) | Saved attachments, review and illustrated PDF |
 | [17611](https://github.com/ohcnetwork/care_fe/pull/17611) | Report panel, observations, local drafts, autosave and source-image callbacks |
 
-The [integration manifest](series.json) pins the combined reporting code at
-`6f8c5b4adc972fd687c7103571e5712a83d3e3c6`. This commit is a reproducible
-test target while the PRs await merge. The original discovery checkout stays
-at the revision in `hosts.lock.json`. To prepare a fresh test checkout, run
-the following commands from the imaging repository.
+The [integration manifest](series.json) pins the [combined reporting commit](https://github.com/ohcnetwork/care_fe/commit/6f8c5b4adc972fd687c7103571e5712a83d3e3c6).
+The original discovery checkout stays at the revision in
+[`hosts.lock.json`](../../hosts.lock.json). To prepare a fresh test checkout,
+run the following commands from the imaging repository.
 
 ```sh
 python3 scripts/apply_host_patches.py --host care_fe
 python3 scripts/apply_host_patches.py --host care_fe --check
 ```
 
-The only active frontend patch disables unconfigured external telemetry for
-the synthetic environment. Older patches 0001, 0003, 0004 and 0005 document
-the previous prototype. Do not apply them to the native reporting host.
-The remote works with the standard shared React provider. It uses the
-`ServiceRequestActions` slot and embeds CARE's `renderReport` output. It
-does not require a section picker or a separate draft comparison view.
+The [telemetry patch](0002-opt-in-error-telemetry.patch) keeps external error
+reporting off in the synthetic environment unless configured. The
+[prototype patches](https://github.com/ohcnetwork/care_imaging/tree/2f1050ff58aa5a07a4521f43ce6018d0fb265a7d/host-changes/care_fe)
+remain available in Git history.
+
+The remote uses the standard shared React provider, registers the
+`ServiceRequestActions` slot and embeds CARE's `renderReport` output.
 
 Use an encounter-backed order and an activity configured for reports or
 observations. Without a report renderer, the viewer can still open studies

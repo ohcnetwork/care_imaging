@@ -52,8 +52,8 @@ workflow are preserved without destructive migrations.
 
 ## Local development
 
-The [frontend integration](host-changes/care_fe/README.md) targets CARE FE
-PRs 17607, 17608, 17609 and 17611. The report panel uses the existing CARE
+The [frontend integration](host-changes/care_fe/README.md) pins the tested
+CARE frontend. The report panel uses the existing CARE
 API for a single author. The imaging backend separately needs
 [report image validation and finalization hooks](host-changes/care/README.md).
 
@@ -66,7 +66,7 @@ bash scripts/integration.sh up
 ```
 
 Sign-in details and generated resource IDs stay in ignored private
-`artifacts/integration/seed-a.json`. The private Cloud preview uses port 3000.
+`artifacts/integration/seed-a.json`. The local preview uses port 3000.
 [Local orchestration](docs/runbooks/integration.md) describes setup, isolated
 hosts, private archive resources and safety checks. A complete clean-machine
 bootstrap remains unverified.

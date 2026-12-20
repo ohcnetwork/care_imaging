@@ -141,17 +141,13 @@ an in-memory final report and DB transaction/save doubles. Save is called with
 changed final content. This demonstrates the method-level gap; it is not a Django
 API regression run and must not be counted as the clinical acceptance gate.
 
-The proposed real host tests are stored at
-[`../proposals/test_diagnostic_report_final_content.py`](../proposals/test_diagnostic_report_final_content.py).
-Target in a separate CARE PR: `care/emr/tests/test_diagnostic_report_final_content.py`.
-They require both final conclusion edits and demotion to be rejected with 400
-even for a superuser. They are **not executed** here. Smallest core change:
-transactional locked final-state content guard applied to all report update
-paths; ordinary draft/preliminary edits continue. Add a separate generic
-versioned amendment/signing contract with actor/reason and concurrency tests;
-do not represent general write permission as signature authority. No core patch
-is included in this M0 work. Clinical policy must define sign/amend roles and
-the allowed content/status/version behavior before claiming final workflow.
+M0 left the [proposed host tests](https://github.com/ohcnetwork/care_imaging/tree/2f1050ff58aa5a07a4521f43ce6018d0fb265a7d/docs/proposals)
+unexecuted. The subsequent [CARE integrity patch](../../host-changes/care/0002-Preserve-final-diagnostic-reports-and-create-explici.patch)
+includes both cases in `care/emr/tests/test_diagnostic_report_integrity.py`.
+They verify that the API returns HTTP 400 if a superuser edits a final
+conclusion or demotes the report to preliminary. See the
+[host validation record](../../host-changes/care/README.md) for the tested
+scope. Clinical policy must still define who may sign and amend reports.
 
 Audit integration also needs explicit plugin access events: core middleware
 bypasses GET and receivers ignore non-request saves
