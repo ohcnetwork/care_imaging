@@ -272,7 +272,7 @@ class WorkflowTests(CareAPITestBase):
                         {
                             "tenant_id": "workflow-a",
                             "protocols": {
-                                str(self.activity.external_id): {"modality": "MR"}
+                                str(self.activity.external_id): {"modality": "US"}
                             },
                         }
                     ),
@@ -296,6 +296,20 @@ class WorkflowTests(CareAPITestBase):
                     configured_modality(self.sr)
                 path.chmod(0o600)
                 self.assertEqual(configured_modality(self.sr), "CT")
+
+    def test_protocol_catalogue_maps_each_supported_activity_exactly(self):
+        from care_imaging.protocols import configured_modality
+
+        for modality in ("CT", "MR", "CR", "DX"):
+            catalogue = {
+                "tenant_id": "workflow-a",
+                "protocols": {str(self.activity.external_id): {"modality": modality}},
+            }
+            with (
+                self.subTest(modality=modality),
+                override_settings(CARE_IMAGING_PROTOCOLS=catalogue),
+            ):
+                self.assertEqual(configured_modality(self.sr), modality)
 
     def test_service_request_filter_selects_exact_order(self):
         response = self.client.get(

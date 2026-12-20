@@ -169,6 +169,35 @@ class NativeIngestionScopeTests(CareAPITestBase):
         self.assertEqual(original.availability, "available")
         self.assertFalse(StudyClinicalLink.objects.exists())
 
+    def test_mismatched_protocol_retains_bytes_without_archive_or_link(self):
+        # Even a matching study UID, issuer, patient and accession cannot turn
+        # the generated CT into a projection image for a DX request.
+        with override_settings(
+            CARE_IMAGING_PROTOCOLS={
+                "tenant_id": tenant_id(),
+                "protocols": {str(self.activity.external_id): {"modality": "DX"}},
+            }
+        ):
+            ingest = self.upload()
+        case = ReconciliationCase.objects.get(ingest=ingest)
+        self.assertEqual(case.kind, "modality_conflict")
+        with self.assertRaises(ValidationError):
+            resolve_case(case, None, self.actor, "Conflict", patient=self.patient)
+        self.assertFalse(ImagingStudy.objects.exists())
+        self.assertFalse(StudyClinicalLink.objects.exists())
+
+    def test_mixed_modality_does_not_invalidate_existing_study(self):
+        original = self.existing_study()
+        original.modality = "MR"
+        original.save(update_fields=["modality"])
+        ingest = self.upload()
+        case = ReconciliationCase.objects.get(ingest=ingest)
+        self.assertEqual(case.kind, "modality_conflict")
+        self.assertIsNone(case.study_id)
+        original.refresh_from_db()
+        self.assertEqual(original.availability, "available")
+        self.assertEqual(original.modality, "MR")
+
     def test_wrong_issuer_or_accession_requires_identity_review_before_archive_store(
         self,
     ):

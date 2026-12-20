@@ -41,6 +41,7 @@ from .permissions import (
     require_service,
     service_allowed,
 )
+from .profiles import SOP_CLASSES
 from .serialization import case_detail, facility, order_detail, study_summary
 from .tenancy import archive_config, scoped, setting, tenant_id
 
@@ -191,7 +192,7 @@ class ConfigView(ImagingAPIView):
                     "reporting": True,
                     "retention": True,
                     "device_networking": False,
-                    "supported_modalities": ["CT"],
+                    "supported_modalities": list(SOP_CLASSES),
                     "supported_transfer_syntaxes": ["1.2.840.10008.1.2.1"],
                     "clinical_validation": False,
                 },

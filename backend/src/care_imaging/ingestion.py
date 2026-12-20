@@ -3,12 +3,11 @@
 import fcntl
 import hashlib
 import os
-import math
 from pathlib import Path
 import uuid
 from contextlib import contextmanager
 
-from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, UID
+from pydicom.uid import ExplicitVRLittleEndian, UID
 from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
@@ -23,6 +22,8 @@ from .models import (
     SOPReceipt,
     ViewerSession,
 )
+from .profiles import pixel_profile
+from .protocols import require_protocol
 from .tenancy import archive_config, scoped, setting, tenant_id
 
 
@@ -115,10 +116,20 @@ def parse_dicom(path):
 
             # Bound file-meta values before read_partial's file-meta reader can
             # allocate them. Use pydicom's own explicit-LE parser with deferral.
-            for _ in data_element_generator(
-                source, False, True, stop_when=stop_file_meta, defer_size=0
+            # Reject unsupported syntax before read_partial could decompress
+            # a deflated dataset. Only the file meta has been examined so far.
+            syntax = None
+            for element in data_element_generator(
+                source, False, True, stop_when=stop_file_meta, defer_size=1024
             ):
-                pass
+                if int(element.tag) == 0x00020010:
+                    if syntax is not None or element.VR != "UI" or not element.value:
+                        raise ValidationError("Invalid DICOM transfer syntax")
+                    syntax = element.value.rstrip(b"\0").decode("ascii")
+            if syntax != ExplicitVRLittleEndian:
+                raise ValidationError(
+                    "Only Explicit VR Little Endian transfer syntax is supported"
+                )
             source.seek(0)
 
             def stop_at_pixel(tag, vr, length):
@@ -136,31 +147,9 @@ def parse_dicom(path):
                 return False
 
             data = read_partial(source, stop_when=stop_at_pixel, defer_size=1024)
-        syntax = str(data.file_meta.TransferSyntaxUID)
-        if syntax != str(ExplicitVRLittleEndian):
-            raise ValidationError(
-                "Unsupported transfer syntax; this validated profile accepts Explicit VR Little Endian"
-            )
-        if str(data.SOPClassUID) != str(CTImageStorage):
-            raise ValidationError(
-                "Unsupported SOP class; the current validated profile accepts single-frame CT"
-            )
-        if not pixel:
-            raise ValidationError("DICOM PixelData is missing")
-        rows, columns = int(data.Rows), int(data.Columns)
-        bits, stored = int(data.BitsAllocated), int(data.BitsStored)
-        if not (
-            1 <= rows <= 4096
-            and 1 <= columns <= 4096
-            and bits == 16
-            and 1 <= stored <= 16
-            and int(data.HighBit) == stored - 1
-            and int(data.PixelRepresentation) in {0, 1}
-            and int(data.SamplesPerPixel) == 1
-            and str(data.PhotometricInterpretation) == "MONOCHROME2"
-        ):
-            raise ValidationError("Unsupported CT pixel layout")
-        expected = rows * columns * 2
+        if data.file_meta.TransferSyntaxUID != syntax or not pixel:
+            raise ValidationError("Transfer syntax mismatch or missing PixelData")
+        modality, expected = pixel_profile(data)
         if (
             pixel["length"] != expected
             or pixel["offset"] + expected > Path(path).stat().st_size
@@ -168,25 +157,6 @@ def parse_dicom(path):
             raise ValidationError(
                 "DICOM pixel data is truncated or has an invalid declared length"
             )
-        spacing = [float(value) for value in data.PixelSpacing]
-        orientation = [float(value) for value in data.ImageOrientationPatient]
-        position = [float(value) for value in data.ImagePositionPatient]
-        if (
-            len(spacing) != 2
-            or not all(math.isfinite(v) and 0 < v <= 1000 for v in spacing)
-            or len(orientation) != 6
-            or len(position) != 3
-            or not all(math.isfinite(v) for v in orientation + position)
-        ):
-            raise ValidationError("Required CT geometry is invalid")
-        if (
-            any(
-                abs(sum(v * v for v in orientation[start : start + 3]) - 1) > 0.01
-                for start in (0, 3)
-            )
-            or abs(sum(orientation[i] * orientation[i + 3] for i in range(3))) > 0.01
-        ):
-            raise ValidationError("CT orientation vectors are invalid")
         if str(data.file_meta.MediaStorageSOPInstanceUID) != str(
             data.SOPInstanceUID
         ) or str(data.file_meta.MediaStorageSOPClassUID) != str(data.SOPClassUID):
@@ -201,10 +171,6 @@ def parse_dicom(path):
         for value in values.values():
             if len(value) > 64 or not UID(value).is_valid:
                 raise ValidationError("Invalid DICOM identifier")
-        if str(getattr(data, "NumberOfFrames", "1")) != "1":
-            raise ValidationError(
-                "Multiframe ingestion is not validated in this profile"
-            )
         for keyword, maximum in (
             ("PatientID", 64),
             ("IssuerOfPatientID", 64),
@@ -218,10 +184,6 @@ def parse_dicom(path):
                 raise ValidationError(
                     "DICOM text field length or multiplicity is unsupported"
                 )
-        if str(getattr(data, "Modality", "")) != "CT":
-            raise ValidationError(
-                "CT SOP class requires the supported CT modality profile"
-            )
         study_date = str(getattr(data, "StudyDate", ""))
         if study_date:
             from datetime import date
@@ -237,7 +199,7 @@ def parse_dicom(path):
                 "patient_id": str(getattr(data, "PatientID", ""))[:128],
                 "issuer": str(getattr(data, "IssuerOfPatientID", ""))[:64],
                 "accession": str(getattr(data, "AccessionNumber", ""))[:16],
-                "modality": str(getattr(data, "Modality", "CT"))[:16],
+                "modality": modality,
                 "description": str(getattr(data, "StudyDescription", ""))[:128],
                 "acquisition_date": str(getattr(data, "StudyDate", ""))[:8],
             }
@@ -341,7 +303,6 @@ def ingest_file(
         if native_request.service_request.facility_id != facility.pk:
             raise ValidationError("Clinical request facility does not match")
     if order is not None:
-        from .protocols import require_protocol
         from .domain import authorized_clinical_order
 
         require_protocol(order.service_request)
@@ -437,6 +398,15 @@ def native_study_requires_review(study):
     )
 
 
+def modality_conflict(tags, study, service_request):
+    # Each CARE study link currently represents one modality. Mixing modalities
+    # under one StudyInstanceUID would mislabel the acquisition in the viewer.
+    return bool(
+        (study and study.modality and study.modality != tags["modality"])
+        or (service_request and require_protocol(service_request) != tags["modality"])
+    )
+
+
 def prepare_late_image_review(tags, actor, facility, order, native_request=None):
     """Commit a clinical read barrier before network writes, even if they fail.
 
@@ -470,6 +440,7 @@ def prepare_late_image_review(tags, actor, facility, order, native_request=None)
             original
             and original.facility_id == facility.pk
             and original.patient_id == sr.patient_id
+            and not modality_conflict(tags, original, sr)
             and not scoped(SOPReceipt)
             .filter(archive_id=config.archive_id, sop_uid=tags["sop_uid"])
             .exists()
@@ -496,6 +467,7 @@ def prepare_late_image_review(tags, actor, facility, order, native_request=None)
     if (
         not authorized_clinical_order(order.service_request)
         or order.status == "cancelled"
+        or modality_conflict(tags, original, order.service_request)
     ):
         return
     if (
@@ -564,7 +536,6 @@ def archive_ingest(
                 order = scoped(ImagingOrder).select_for_update().get(pk=order.pk)
                 order.service_request = current_sr
                 require_service(actor, current_sr, True)
-                from .protocols import require_protocol
 
                 require_protocol(current_sr)
                 if (
@@ -662,6 +633,20 @@ def _archive_ingest(
             original,
             "patient_conflict",
             "Study UID is already associated with a different patient or requires explicit order review",
+            tags,
+        )
+        audit(actor, "ingest.quarantined", ingest, outcome="conflict")
+        return ingest
+    if modality_conflict(
+        tags, original, order.service_request if order is not None else native_sr
+    ):
+        # Retain custody without adding mismatched pixels to a previously
+        # verified study or modifying that study's viewer availability.
+        quarantine(
+            ingest,
+            None,
+            "modality_conflict",
+            "Acquisition modality does not match the order protocol or existing study",
             tags,
         )
         audit(actor, "ingest.quarantined", ingest, outcome="conflict")
@@ -893,6 +878,7 @@ def resolve_case(case, order, actor, reason, *, patient=None):
         "patient_conflict",
         "facility_conflict",
         "existing_study_review",
+        "modality_conflict",
     }:
         raise ValidationError(
             "This conflict cannot be linked automatically; original remains retained for investigation"
@@ -905,6 +891,8 @@ def resolve_case(case, order, actor, reason, *, patient=None):
     if order is not None:
         if patient is not None or order.facility_id != study.facility_id:
             raise ValidationError("Select one order in the study facility")
+        if study.modality != require_protocol(order.service_request):
+            raise ValidationError("Study modality does not match the selected order")
         selected_patient = order.service_request.patient
     else:
         from .permissions import patient_clinical_allowed

@@ -397,6 +397,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/NativeRequestImages'
           description: ''
+  /api/care_imaging/native/service-requests/{resource_id}/key-images/:
+    post:
+      operationId: native_service_requests_key_images_create
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - key-images
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NativeKeyImage'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeKeyImageResult'
+          description: ''
+  /api/care_imaging/native/service-requests/{resource_id}/reports/{report_id}/fhir/:
+    get:
+      operationId: native_service_requests_reports_fhir_retrieve
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - fhir
+          - json
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - fhir
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/fhir+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/care_imaging/native/service-requests/{resource_id}/reports/{report_id}/views/:
+    get:
+      operationId: native_service_requests_reports_views_retrieve
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - views
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/care_imaging/native/service-requests/{resource_id}/studies/{study_id}/procedure/:
     post:
       operationId: native_service_requests_studies_procedure_create
@@ -1694,6 +1788,52 @@ components:
       - mpps_uid
       - status
       - step_id
+    NativeKeyImage:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        report_id:
+          type: string
+          format: uuid
+        series_uid:
+          type: string
+          maxLength: 64
+        sop_uid:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 160
+        image:
+          type: string
+          format: binary
+        presentation:
+          type: string
+          maxLength: 65536
+        include_measurements:
+          type: boolean
+          default: false
+      required:
+      - image
+      - name
+      - report_id
+      - series_uid
+      - session_id
+      - sop_uid
+    NativeKeyImageResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        report_id:
+          type: string
+          format: uuid
+      required:
+      - id
+      - report_id
     NativeProcedureAssociation:
       type: object
       properties:

@@ -1,8 +1,8 @@
 # Separate generic CARE changes
 
-These seven independent patches apply to exact upstream discovery commit
-`cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0`. They were implemented in the
-isolated `integration/care` worktree; `host-references/care` remains untouched.
+Apply these eight patches in order to the exact upstream discovery commit
+`cdc603dd0fef1d3e8977fcad92c8e888fe20c1f0`. The first seven were implemented in
+the isolated `integration/care` worktree. The eighth extends the local demo.
 No upstream pull request or publication has been created.
 
 | Patch | Local commit | Result |
@@ -14,6 +14,7 @@ No upstream pull request or publication has been created.
 | 0005 | `963a69d` | Preserve logout invalidation until each validated access/refresh token expires; three additional regressions |
 | 0006 | `04a1eb4` | Safely serialize model-supported absent encounters and use existing facility organization permissions; seven real DB regressions |
 | 0007 | `da120d0` | Replace incompatible custom CPython3.12 magic wheel with official universal Python distribution and explicit native libmagic runtime; strengthen real MIME API test |
+| [0008](0008-validate-diagnostic-report-images.patch) | See [series.json](series.json) | Check draft revisions, validate and protect inline attachments and copy referenced images into amendments |
 
 Apply only to a new isolated checkout/worktree at the exact base:
 
@@ -21,14 +22,23 @@ Apply only to a new isolated checkout/worktree at the exact base:
 git am /path/to/care_imaging/host-changes/care/000*.patch
 ```
 
-All seven patches replayed with `git am` into a fresh exact-base worktree. Its
-tree exactly matches `d2e806ce4ae33b1faac2b965f9ff52a3ed59861e`. The helper
-`python scripts/apply_host_patches.py --host care --check` verifies that tree.
+The first seven patches replayed with `git am` into a fresh exact-base worktree.
+Its tree matched `d2e806ce4ae33b1faac2b965f9ff52a3ed59861e`. For the current
+series, `python scripts/apply_host_patches.py --host care --check` checks the
+isolated integration worktree against `integration_tree` in `series.json`.
 See [ADR 0007](../../docs/adr/0007-python-security-baseline.md) for selected
 versions, the explicit Anymail/SES compatibility constraint and retained
 raw-token cache-key compatibility.
 
 ## Executed validation
+
+The report panel saves through CARE's existing update endpoint. Patch 0008
+also supports an optional revision check for callers that send
+`expected_modified_date`. The single-author report panel omits this field.
+The imaging plugin handles saved views and the [report API mapping](../../docs/limitations.md#report-api).
+See [series.json](series.json)
+for focused checks. The amendment test mocked storage copy operations. The
+full-suite results below cover earlier patches.
 
 The initial three patches passed all 2,992 core tests in 549.988 seconds on the
 original lock. After the security and nullable-encounter changes, the complete
