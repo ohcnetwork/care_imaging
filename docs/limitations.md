@@ -21,16 +21,29 @@ amendment authoring action despite the reviewed backend amendment support.
 
 ## Clinical scope
 
-- The accepted input profile is generated single-frame uncompressed Explicit VR
-  Little Endian, 16-bit MONOCHROME2 CT. MR, CR/DX, US, compressed/multiframe/color
-  and SR/SEG/PR are not validated profiles and are rejected at ingestion.
+- [Input profiles](../backend/src/care_imaging/profiles.py) accept single-frame
+  uncompressed Explicit VR Little Endian CT and MR (16-bit MONOCHROME2) and
+  DX For Presentation and CR (unsigned 8- or 16-bit MONOCHROME1 or MONOCHROME2).
+  DX For Processing, ultrasound, compressed, multiframe, color and SR/SEG/PR
+  objects remain unsupported. Detector spacing alone cannot establish patient
+  distances. Projection images have no MPR.
 - CT stack/MPR checks use actual frame hashes, geometry and known voxels. They
   are not diagnostic validation, a clinical calibration/orientation review,
   equipment conformance or certification. MPR requires uniform geometry and
   a decoded volume at most 128 MiB.
-- Annotations are temporary. Persisted measurements, key-image interpretation
-  provenance, governed priors comparison and export require further validated
-  formats/workflows. No temporary drawing is represented as saved report content.
+- **Add to report** saves a static PNG of the selected stack view and visible
+  marks to a preliminary report. New captures also store presentation settings
+  and mark geometry for **Open source image** in the same study. Restoring a view
+  leaves the saved PNG and original DICOM unchanged. Older PNGs without this
+  metadata cannot restore the view. MPR capture is unavailable.
+  CARE checks the order, report, viewer session and verified instance receipt.
+  The browser supplies the pixels, so the server cannot independently verify
+  the image or marks against the source. Treat these as user-authored
+  illustrations. Clinical accuracy and comparison with prior studies remain
+  unvalidated.
+- **Include measurements in report** is optional. Review the values and
+  units at capture. The PNG preserves all visible marks regardless of that
+  choice. Editing a caption does not remeasure the source image.
 - Core finalization preserves actor/time and report content/source provenance.
   It is not a cryptographic signature or jurisdiction-specific signing policy.
   Critical findings acknowledgment/communication policy requires clinical owners;
@@ -40,6 +53,46 @@ amendment authoring action despite the reviewed backend amendment support.
 - Compatibility is the pinned host snapshots plus exact reviewed patch trees.
   A released CARE/FE pair and all third-party/disabled/multiple-plugin browser
   combinations have not been established.
+
+## Report API
+
+The [backend mapping](../backend/src/care_imaging/imaging_bundle.py) exposes
+a subset of the saved report through the API only. It follows HL7 FHIR R5.
+[DiagnosticReport.study](https://hl7.org/fhir/R5/diagnosticreport-definitions.html#DiagnosticReport.study)
+links the source study. [ImagingSelection](https://hl7.org/fhir/R5/imagingselection.html)
+identifies the source instance and supported mark geometry.
+[DiagnosticReport.media.link](https://hl7.org/fhir/R5/diagnosticreport-definitions.html#DiagnosticReport.media.link)
+references a [DocumentReference](https://hl7.org/fhir/R5/documentreference.html)
+for the PNG. [Provenance.entity.what](https://hl7.org/fhir/R5/provenance-definitions.html#Provenance.entity.what)
+links the illustration to its source selections. The API can retain geometry
+even if the author leaves the measurement option off.
+[Observation](https://hl7.org/fhir/R5/observation.html) represents quantitative
+results explicitly included at capture. These are derived from the specific
+image region and the saved illustration. No independent CARE chart entry is
+created by saving an image.
+
+On orders with configured observation requirements, **Save Results** writes
+through CARE's existing report workflow. The report may remain preliminary
+while the observation is final. The API includes coded scalar integer,
+decimal and quantity results saved on this report with their own identities,
+units, times when available and final or amended status. It omits results
+entered in error, panels and nonnumeric results. A coincident value never
+links a manually entered result to a particular mark. Both can be present
+when the clinician explicitly chose both actions.
+
+The authenticated GET endpoint is
+`/api/care_imaging/native/service-requests/{order}/reports/{report}/fhir/`.
+It returns a collection with `application/fhir+json` or `application/json`.
+The API rejects marks outside the verified image and limits embedded
+images to 20 MiB in total before encoding.
+
+Only inline viewer captures contribute images. Older captures with a verified
+receipt but no geometry reference the entire instance. An inline upload without
+viewer provenance blocks the API response. Unused attachments, original
+DICOM files and PDF layout are excluded. Supported viewer readings include angles,
+CT attenuation and CT/MR lengths and areas. DX/CR lengths and areas, pixel
+units and arbitrary MR signal values are excluded. This subset has no
+clinical or end-to-end interoperability validation.
 
 ## Isolation and security
 

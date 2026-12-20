@@ -46,9 +46,11 @@ populated deployment requires an independently reviewed synthetic copy/cutover;
 On a fresh supported Linux workspace with Docker, Git, uv, Node 24, native
 libmagic (Debian/Ubuntu `libmagic1`) and network access, setup uses the existing verified component commands to:
 
-1. Fetch the exact CARE/FE reference commits and apply their separately reviewed
-   patch series into isolated `integration/` worktrees. Dirty or unexpected
-   revisions are refused, never reset.
+1. Fetch the pinned CARE and CARE FE discovery references. The
+   [native reporting frontend](../../host-changes/care_fe/README.md) uses a
+   separate checkout of the reporting commit in `integration/care_fe`. Apply
+   only the patches listed in each integration manifest. Setup stops on a
+   dirty checkout or an unexpected revision and preserves existing work.
 2. Install the proof lock and the host's exact Pipenv dependencies using the
    host bootstrap script, verify real native MIME detection, then start only the
    synthetic PostgreSQL/Redis profile.

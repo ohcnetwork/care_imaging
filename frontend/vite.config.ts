@@ -1,4 +1,5 @@
-import { defineConfig } from "vite";
+import { defineConfig, esmExternalRequirePlugin } from "vite";
+import { build } from "rolldown";
 import react from "@vitejs/plugin-react";
 import federation from "@originjs/vite-plugin-federation";
 import tailwindcss from "@tailwindcss/vite";
@@ -8,6 +9,30 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     react(),
+    {
+      // CARE shares React via federation, not the two CommonJS shims
+      // imported by Base UI. Convert just those imports to one ESM module.
+      name: "care-react-store",
+      enforce: "pre",
+      resolveId(id) {
+        if (/^use-sync-external-store\/shim(?:\/with-selector)?$/.test(id))
+          return "\0care-react-store";
+      },
+      async load(id) {
+        if (id !== "\0care-react-store") return;
+        const result = await build({
+          input: path.resolve(
+            import.meta.dirname,
+            "scripts/external-store.mjs",
+          ),
+          platform: "browser",
+          write: false,
+          plugins: [esmExternalRequirePlugin({ external: ["react"] })],
+          transform: { define: { "process.env.NODE_ENV": '"production"' } },
+        });
+        return result.output[0].code;
+      },
+    },
     federation({
       name: "care_imaging_fe",
       filename: "remoteEntry.js",
@@ -15,18 +40,6 @@ export default defineConfig({
       shared: [
         "react",
         "react-dom",
-        {
-          "use-sync-external-store/shim": {
-            import: false,
-            requiredVersion: "1.7.0",
-          },
-        },
-        {
-          "use-sync-external-store/shim/with-selector": {
-            import: false,
-            requiredVersion: "1.7.0",
-          },
-        },
         "react-i18next",
         "@tanstack/react-query",
         "@tanstack/react-router",

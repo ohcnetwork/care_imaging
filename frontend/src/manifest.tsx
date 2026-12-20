@@ -1,14 +1,15 @@
+import type { OrderActionProps } from "./features/native/reportPanel";
 import { lazy } from "react";
 import { ImagingProvider } from "./context";
 import { ServiceRequestImages } from "./features/native/ServiceRequestImages";
 import "./styles.css";
 
-function NativeImageAction({ serviceRequestId }: { serviceRequestId: string }) {
+function NativeImageAction(props: OrderActionProps) {
   return (
     <ImagingProvider compact>
       <ServiceRequestImages
-        key={serviceRequestId}
-        serviceRequestId={serviceRequestId}
+        key={`${props.facilityId}/${props.patientId}/${props.serviceRequestId}`}
+        {...props}
       />
     </ImagingProvider>
   );

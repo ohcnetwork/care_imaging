@@ -32,9 +32,41 @@ export interface NativeRequestImages {
   permissions: { can_associate_procedure: boolean };
 }
 
+/** Never open a study in a different CARE order or patient context. */
+export function matchesOrder(
+  order: NativeRequestImages["service_request"],
+  context: { serviceRequestId: string; patientId: string; facilityId: string },
+) {
+  return (
+    !!order.id &&
+    order.id === context.serviceRequestId &&
+    !!order.patient?.id &&
+    order.patient.id === context.patientId &&
+    !!order.facility?.id &&
+    order.facility.id === context.facilityId
+  );
+}
+
 /** Only available acquisitions can start a clinical viewer session. */
 export function canViewNativeStudy(study: NativeStudy): boolean {
   return study.availability === "available" && study.instance_count > 0;
+}
+
+/** Summarize only this order's authorized studies. Receipt does not establish completeness. */
+export function nativeImageSummary(studies: NativeStudy[] | undefined) {
+  if (!studies) return { state: "error", available: 0 } as const;
+  if (!studies.length) return { state: "empty", available: 0 } as const;
+
+  const available = studies.filter(canViewNativeStudy).length;
+  if (studies.some((study) => study.availability === "quarantined"))
+    return { state: "review", available } as const;
+  if (studies.some((study) => study.availability === "receiving"))
+    return { state: "receiving", available } as const;
+  if (available < studies.length)
+    return { state: "unavailable", available } as const;
+  if (studies.some((study) => study.acquisition_completeness !== "confirmed"))
+    return { state: "unconfirmed", available } as const;
+  return { state: "available", available } as const;
 }
 
 /** Match server-authorized encounter context; never manufacture an encounter. */

@@ -1,9 +1,10 @@
 # CARE Imaging frontend remote
 
-Builds an ESM federation remote exposing `./manifest` as `care_imaging_fe`, using
-the actual contract of CARE FE `ce84840af1d125808d0f202285c530648d00da0b` plus the
-separate generic patches recorded in `host-changes/care_fe/series.json`. It is installed within CARE, not a
-standalone clinical application. Released-host compatibility is not claimed.
+An ESM federation remote exposes `./manifest` as `care_imaging_fe`.
+It uses the [native CARE reporting host](../host-changes/care_fe/README.md).
+CARE supplies the order, patient and facility identifiers, read-only state
+and an optional report renderer. The viewer checks those identifiers against
+its authorized imaging response before displaying the action.
 
 ```sh
 npm ci
@@ -42,8 +43,8 @@ tab, preserving the report draft. Refresh the choices after recording. Missing
 encounter context is shown explicitly; the plugin does not invent an encounter,
 Procedure lifecycle or custom Procedure editor. Clinical status remains in CARE.
 
-The separate generic host report-category correction uses actual ServiceRequest
-classification: imaging reports use `RAD`, laboratory uses `LAB`. A valid native
+CARE derives the report category from the order classification. Imaging
+reports use `RAD` and laboratory reports use `LAB`. A valid native
 ActivityDefinition report-code or observation configuration is still required to
 show CARE's report-creation controls. This remote does not create fake report
 codes, specimens or observations to bypass that gate.
@@ -90,10 +91,18 @@ CARE UI site is the design reference; its documentation website is not copied.
 `ui-sources.lock.json` records the exact licensed CARE host source and hashes;
 `npm run verify:ui` checks them without needing a host checkout.
 
-The Base UI store controls require the generic core federation providers in
-`host-changes/care_fe/0004-share-external-store-shims.patch`. Both official
-`use-sync-external-store` 1.7.0 shim entry points are exported by the pinned host
-and consumed by the remote with `import:false`. This prevents CommonJS store
-consumers from loading another React runtime. No React internals or upstream
-component sources are patched; the real CARE browser journeys verify this
-shared-runtime contract. The final host commit/tree is in the patch series file.
+## Report panel and image handoff
+
+The host owns the editor, observations, preview and draft lifecycle. The
+plugin sends a saved attachment ID, report ID, caption and preferred heading
+through `incoming`. CARE checks the file against the selected report and
+acknowledges the insertion. The plugin refreshes attachment and saved-view
+queries without replacing the draft. The host can call `openSource` only
+for figures the plugin resolves in the current study. Hiding the panel on
+a phone retains the selected draft while the user measures an image.
+
+Base UI imports two CommonJS compatibility modules. The build converts
+their exports into one ESM module using React 19's native hook and the
+official selector. Both consume CARE's shared React. No additional host
+federation providers are required. The build checks the emitted imports,
+and the integration check compares the loaded hook with CARE's hook.

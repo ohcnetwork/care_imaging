@@ -130,3 +130,22 @@ export const imagingPath = (path: string) => `/api/care_imaging/${path}`;
 export const segment = (value: string) => encodeURIComponent(value);
 export const reportRoot = (patient: string) =>
   `/api/v1/patient/${segment(patient)}/diagnostic_report/`;
+
+export async function revokeViewerSession(id: string): Promise<void> {
+  await request(imagingPath(`viewer-sessions/${segment(id)}/revoke/`), {
+    method: "POST",
+    body: {},
+  });
+  // A detached tab can still display already-decoded pixels after revocation.
+  try {
+    if (typeof window.BroadcastChannel !== "function") return;
+    const channel = new window.BroadcastChannel(`care-imaging-end-${id}`);
+    try {
+      channel.postMessage("end");
+    } finally {
+      channel.close();
+    }
+  } catch {
+    // Browser restrictions must not turn a successful server revoke into an error.
+  }
+}

@@ -1,34 +1,7 @@
 {
-  "base_commit": "ce84840af1d125808d0f202285c530648d00da0b",
-  "integration_head": "69f128921c3bfd7c0558dfe08d1635b0dae9441f",
-  "integration_tree": "f78d7d323bce32bba01911f61c898e5f2822c057",
-  "commits": [
-    "224a345d5931d3d5179247e98fc2f1353894e5a7",
-    "716e4a95eed41fec413cfabbe11d0bafa56b978b",
-    "06d2bb42c593fe2a3c541730d799ad962e6ad762",
-    "f8abdaa924c162a44d69cafdafa28ff7513d91ef",
-    "69f128921c3bfd7c0558dfe08d1635b0dae9441f"
-  ],
-  "patches": [
-    "0001-service-request-actions.patch",
-    "0002-opt-in-error-telemetry.patch",
-    "0003-nullable-service-request-encounter.patch",
-    "0004-share-external-store-shims.patch",
-    "0005-native-report-category.patch"
-  ],
   "upstream": "https://github.com/ohcnetwork/care_fe.git",
-  "validation": {
-    "runtime": {
-      "node": "24.22.3",
-      "dependencies": "exact host package-lock.json"
-    },
-    "typecheck": "passed",
-    "unit_suite": {
-      "command": "npm run test:unit",
-      "tests": 53,
-      "outcome": "passed"
-    },
-    "production_build": "passed: native category host candidate; artifacts/frontend/native-category-build.log",
-    "patch_apply_check": "passed: independently applied all five patches from frozen base and verified tree f78d7d323bce32bba01911f61c898e5f2822c057"
-  }
+  "base_commit": "6f8c5b4adc972fd687c7103571e5712a83d3e3c6",
+  "reporting_prs": [17607, 17608, 17609, 17611],
+  "integration_tree": "8571d9cf2ce9d08f80a94de75699b3d0a854e1fb",
+  "patches": ["0002-opt-in-error-telemetry.patch"]
 }
