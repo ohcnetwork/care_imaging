@@ -12,22 +12,23 @@ from django.dispatch import receiver
 from care.emr.models.service_request import ServiceRequest
 
 from .domain import authorized_clinical_order, ensure_order
-from .tenancy import setting, tenant_id, scoped, archive_config
+from .tenancy import archive_config, legacy_orders_enabled, scoped, setting, tenant_id
 
 
 @receiver(post_save, sender=ServiceRequest, dispatch_uid="care_imaging.service_request")
 def register_authorized_order(sender, instance, raw=False, **kwargs):
     if raw or not setting("CARE_IMAGING_TENANT_ID"):
         return
-    from .models import ImagingOrder, OutboxEvent
+    from .models import OutboxEvent
     from .outbox import process_pending, synchronize_clinical_status
 
     actor = instance.updated_by or instance.created_by
     order = scoped(ImagingOrder).filter(service_request=instance).first()
-    legacy_enabled = str(
-        setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)
-    ).lower() in {"true", "1"}
-    if order is None and legacy_enabled and authorized_clinical_order(instance):
+    if (
+        order is None
+        and legacy_orders_enabled()
+        and authorized_clinical_order(instance)
+    ):
         order = ensure_order(instance, actor=actor)
     if order is None:
         return

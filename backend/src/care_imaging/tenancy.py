@@ -18,6 +18,11 @@ def setting(name, default=""):
     return getattr(settings, name, os.environ.get(name, default))
 
 
+def legacy_orders_enabled():
+    value = setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)
+    return str(value).lower() in {"true", "1"}
+
+
 def tenant_id():
     value = str(setting("CARE_IMAGING_TENANT_ID"))
     if not value or len(value) > 80:

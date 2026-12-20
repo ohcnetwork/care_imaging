@@ -44,9 +44,10 @@ with mode `0600`, containing:
 {"tenant_id":"deployment-tenant","protocols":{"00000000-0000-4000-8000-000000000001":{"modality":"CT"}}}
 ```
 
-Only the validated CT profile is accepted. A missing mapping produces an explicit
-unconfigured protocol; native ingestion and edge worklists require explicit
-configuration. Invalid files or a different tenant binding fail closed. Native
+Supported protocol codes are CT, MR, DX (For Presentation) and CR. The
+[input profiles](src/care_imaging/profiles.py) define the accepted pixel
+formats. Native ingestion and edge worklists require an explicit mapping.
+Invalid files or a different tenant binding fail closed. Native
 worklists read current eligibility and priority directly from ServiceRequest.
 `reconcile_imaging_orders` is a historical operational-cache command and is not
 needed for native polling.

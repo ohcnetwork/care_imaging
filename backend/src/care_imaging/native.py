@@ -325,7 +325,10 @@ def edge_worklist(credential):
         for sr in location_requests(
             credential.created_by, credential.facility, location
         ):
-            if sr.pk in seen or not configured_modality(sr):
+            if sr.pk in seen:
+                continue
+            modality = configured_modality(sr)
+            if not modality:
                 continue
             seen.add(sr.pk)
             binding = binding_for(sr)
@@ -357,7 +360,7 @@ def edge_worklist(credential):
                         "ScheduledProcedureStepSequence": [
                             {
                                 "ScheduledStationAETitle": credential.station_aet,
-                                "Modality": configured_modality(sr),
+                                "Modality": modality,
                                 "ScheduledProcedureStepID": sr.external_id.hex[:16],
                                 "ScheduledProcedureStepDescription": sr.title[:64],
                                 "ScheduledProcedureStepStartDate": when.strftime(

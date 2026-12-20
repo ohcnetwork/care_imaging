@@ -43,7 +43,7 @@ from .permissions import (
 )
 from .profiles import SOP_CLASSES
 from .serialization import case_detail, facility, order_detail, study_summary
-from .tenancy import archive_config, scoped, setting, tenant_id
+from .tenancy import archive_config, legacy_orders_enabled, scoped, setting, tenant_id
 
 
 class ImagingAPIView(APIView):
@@ -165,6 +165,7 @@ def expected_revision(data):
 class ConfigView(ImagingAPIView):
     def get(self, request):
         config = archive_config()
+        legacy = legacy_orders_enabled()
         facilities = [
             f
             for f in Facility.objects.all()
@@ -173,22 +174,16 @@ class ConfigView(ImagingAPIView):
         return Response(
             {
                 "tenant": {
-                    "id": tenant_id(),
+                    "id": config.tenant_id,
                     "name": setting("CARE_IMAGING_TENANT_NAME", "CARE Imaging"),
                 },
                 "archive": {"id": config.archive_id},
                 "facilities": [facility(f) for f in facilities],
-                "workflow_mode": "legacy"
-                if str(setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)).lower()
-                in {"true", "1"}
-                else "native",
+                "workflow_mode": "legacy" if legacy else "native",
                 "capabilities": {
                     "manual_import": True,
                     "viewer": True,
-                    "scheduling": str(
-                        setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)
-                    ).lower()
-                    in {"true", "1"},
+                    "scheduling": legacy,
                     "reporting": True,
                     "retention": True,
                     "device_networking": False,

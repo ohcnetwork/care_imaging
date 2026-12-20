@@ -32,17 +32,6 @@ class Conflict(APIException):
     default_detail = "The upload conflicts with an existing resource"
 
 
-def identifier_values(patient, facility):
-    values = {str(patient.external_id)}
-    identifiers = list(patient.instance_identifiers or [])
-    facility_identifiers = patient.facility_identifiers or {}
-    identifiers.extend(facility_identifiers.get(str(facility.id), []) or [])
-    for item in identifiers:
-        if isinstance(item, dict) and item.get("value"):
-            values.add(str(item["value"]))
-    return values
-
-
 def spool_upload(upload):
     root_value = setting("CARE_IMAGING_QUARANTINE_ROOT")
     if not root_value:
@@ -817,10 +806,11 @@ def _archive_ingest(
             ingest.save()
             audit(actor, "native.ingest_archived", ingest)
             return ingest
+        issuer = setting("CARE_IMAGING_PATIENT_ID_ISSUER")
         safe_match = bool(
             order
-            and setting("CARE_IMAGING_PATIENT_ID_ISSUER")
-            and tags["issuer"] == setting("CARE_IMAGING_PATIENT_ID_ISSUER")
+            and issuer
+            and tags["issuer"] == issuer
             and tags["patient_id"] == str(order.service_request.patient.external_id)
             and tags["accession"] == order.accession
         )

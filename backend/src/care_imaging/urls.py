@@ -68,13 +68,7 @@ urlpatterns = [
     ),
     path("admin/archive-health/", views.ArchiveHealthView.as_view()),
     path("admin/audit/", views.ImagingAuditView.as_view()),
-]
-
-
-urlpatterns += edge_urlpatterns
-
-
-urlpatterns += [
+    *edge_urlpatterns,
     path("native/service-requests/", NativeWorklistView.as_view()),
     path(
         "native/service-requests/<uuid:resource_id>/images/",
@@ -88,9 +82,6 @@ urlpatterns += [
         "native/service-requests/<uuid:resource_id>/studies/<uuid:study_id>/procedure/",
         NativeProcedureAssociationView.as_view(),
     ),
-]
-
-urlpatterns += [
     path(
         "native/service-requests/<uuid:resource_id>/reports/<uuid:report_id>/views/",
         ReportViews.as_view(),

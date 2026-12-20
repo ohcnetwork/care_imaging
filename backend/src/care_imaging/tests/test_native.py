@@ -53,6 +53,9 @@ class NativeTests(CareAPITestBase):
     def test_native_default_has_no_duplicate_workflow(self):
         self.assertFalse(ImagingOrder.objects.exists())
         self.assertFalse(ProcedureStep.objects.exists())
+        config = self.client.get("/api/care_imaging/config/")
+        self.assertEqual(config.data["workflow_mode"], "native")
+        self.assertFalse(config.data["capabilities"]["scheduling"])
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(

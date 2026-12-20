@@ -434,6 +434,8 @@ class WorkflowTests(CareAPITestBase):
         self.sr.refresh_from_db()
         self.assertEqual(self.sr.status, "active")
         config = self.client.get("/api/care_imaging/config/")
+        self.assertEqual(config.data["workflow_mode"], "legacy")
+        self.assertTrue(config.data["capabilities"]["scheduling"])
         self.assertTrue(config.data["permissions"]["can_manage_imaging_workflow"])
 
     def test_technician_cannot_claim_clinical_report_verification(self):

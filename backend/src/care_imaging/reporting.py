@@ -13,7 +13,7 @@ from .models import (
     ReconciliationCase,
     SOPReceipt,
 )
-from .tenancy import scoped, setting, archive_config
+from .tenancy import archive_config, legacy_orders_enabled, scoped, setting
 
 
 def native_sources(report):
@@ -26,10 +26,7 @@ def native_sources(report):
         .select_related("study", "procedure__encounter", "service_request")
         .order_by("study__study_uid")
     )
-    legacy_enabled = str(
-        setting("CARE_IMAGING_LEGACY_WORKFLOW_ENABLED", False)
-    ).lower() in {"true", "1"}
-    if not legacy_enabled:
+    if not legacy_orders_enabled():
         existing = {source.study_id for source in sources}
         # Read old associations as technical source evidence without reviving a
         # parallel order workflow or changing any retained legacy record.
