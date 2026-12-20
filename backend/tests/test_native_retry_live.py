@@ -21,7 +21,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import TransactionTestCase, override_settings
 from model_bakery import baker
-from pydicom import dcmread
 from rest_framework.test import APIClient
 
 from care.emr.models import ActivityDefinition, Device, FacilityLocation
@@ -38,6 +37,7 @@ from care_imaging.models import (
 )
 from care_imaging.native import binding_for
 from care_imaging.tenancy import archive_config
+from imaging_fixtures import generated_ct
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,15 +128,9 @@ class NativeRetainedReadmissionLiveTests(TransactionTestCase):
                 client.credentials(
                     HTTP_AUTHORIZATION="ImagingDevice " + enrolled.data["token"]
                 )
-                dataset = dcmread(ROOT / "artifacts/seaweed/synthetic-a/ct-000.dcm")
-                dataset.PatientName = "NATIVE^RETRY^SYNTHETIC"
-                dataset.PatientID = str(patient.external_id)
-                dataset.IssuerOfPatientID = "NATIVE-LIVE-RETRY"
-                dataset.AccessionNumber = binding.accession
-                dataset.StudyInstanceUID = "2.25." + str(uuid.uuid4().int)
-                dataset.SeriesInstanceUID = "2.25." + str(uuid.uuid4().int)
-                dataset.SOPInstanceUID = "2.25." + str(uuid.uuid4().int)
-                dataset.file_meta.MediaStorageSOPInstanceUID = dataset.SOPInstanceUID
+                dataset = generated_ct(
+                    patient.external_id, "NATIVE-LIVE-RETRY", binding.accession
+                )
                 output = BytesIO()
                 dataset.save_as(output, enforce_file_format=True)
                 original = output.getvalue()
@@ -237,5 +231,6 @@ class NativeRetainedReadmissionLiveTests(TransactionTestCase):
                     "native_service_request_left_active": True,
                 }
                 report = ROOT / "artifacts/native/retry-live-evidence.json"
+                report.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 report.write_text(json.dumps(evidence, indent=2) + "\n")
                 report.chmod(0o600)

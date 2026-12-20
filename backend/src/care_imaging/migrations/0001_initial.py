@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('emr', '0090_diagnostic_report_revision'),
+        ('emr', '0089_schedule_questionnaire_id'),
         ('facility', '0487_facility_extensions'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

@@ -980,7 +980,6 @@ export interface components {
         ReportLinkResult: {
             source_snapshot?: unknown;
             report_status?: string;
-            report_revision?: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -993,11 +992,8 @@ export interface components {
             id: string;
             status: string;
             conclusion: string | null;
-            revision: number;
             category: unknown;
             note: string | null;
-            /** Format: uuid */
-            supersedes: string | null;
         };
         /**
          * @description * `HIGH` - HIGH

@@ -128,17 +128,18 @@ class ImagingAuthorizationTests(CareAPITestBase):
         self.protocols["protocols"][str(activity.external_id)] = {"modality": "CT"}
         return activity
 
-    def make_session(self, *, revoked=False, expired=False):
+    def make_session(self, *, revoked=False, expired=False, user=None):
+        user = user or self.reader
         secret = "synthetic-viewer-capability-" + uuid4().hex
         session = ViewerSession.objects.create(
-            user=self.reader,
+            user=user,
             study=self.study,
             archive_id=ARCHIVE,
             token_hash=hashlib.sha256(secret.encode()).hexdigest(),
             expires_at=timezone.now() + timedelta(minutes=-1 if expired else 5),
             revoked_at=timezone.now() if revoked else None,
-            created_by=self.reader,
-            auth_fingerprint=hashlib.sha256(self.reader.password.encode()).hexdigest(),
+            created_by=user,
+            auth_fingerprint=hashlib.sha256(user.password.encode()).hexdigest(),
         )
         self.client.cookies[f"care_imaging_viewer_{session.external_id.hex}"] = secret
         return session
@@ -294,6 +295,7 @@ class ImagingAuthorizationTests(CareAPITestBase):
         )
         self.assertEqual(issued.status_code, 201, issued.data)
         session = ViewerSession.objects.get(external_id=issued.data["id"])
+        other_user = self.make_session(user=self.admin)
         refresh = RefreshToken.for_user(self.reader)
         access = str(refresh.access_token)
         self.clear_auth_preserving_cookies()
@@ -306,9 +308,27 @@ class ImagingAuthorizationTests(CareAPITestBase):
         self.assertEqual(response.status_code, 200, response.data)
         session.refresh_from_db()
         self.assertIsNotNone(session.revoked_at)
+        other_user.refresh_from_db()
+        self.assertIsNone(other_user.revoked_at)
         self.client.credentials()
         config = self.client.get(f"{PREFIX}viewer/{session.external_id}/config.js")
         self.assertIn(config.status_code, {401, 403, 404})
+
+    def test_rejected_care_logout_keeps_viewer_session(self):
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        session = self.make_session()
+        refresh = RefreshToken.for_user(self.reader)
+        access = str(refresh.access_token)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + access)
+        response = self.client.post(
+            "/api/v1/auth/logout/",
+            {"access": access, "refresh": str(RefreshToken.for_user(self.stranger))},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.data)
+        session.refresh_from_db()
+        self.assertIsNone(session.revoked_at)
 
     def test_foreign_authenticated_actor_cannot_reuse_viewer_cookie(self):
         from rest_framework_simplejwt.tokens import AccessToken
@@ -579,7 +599,7 @@ class ImagingAuthorizationTests(CareAPITestBase):
         report.refresh_from_db()
         self.assertEqual(report.status, "preliminary")
 
-    def test_linked_qc_approved_report_can_finalize_and_cannot_be_rewritten(self):
+    def test_linked_qc_approved_report_can_finalize_with_a_source_snapshot(self):
         report, path, category = self.reporting_draft()
         linked = self.client.post(
             self.study_detail + "report-links/",
@@ -592,15 +612,10 @@ class ImagingAuthorizationTests(CareAPITestBase):
         )
         self.assertEqual(finalized.status_code, 200, finalized.data)
         self.assertEqual(finalized.data["status"], "final")
-        for change in ({"conclusion": "Attempted rewrite"}, {"status": "preliminary"}):
-            with self.subTest(fields=tuple(change)):
-                response = self.client.patch(
-                    path, {"category": category, **change}, format="json"
-                )
-                self.assertEqual(response.status_code, 400, response.data)
-        report.refresh_from_db()
-        self.assertEqual(report.status, "final")
-        self.assertEqual(report.conclusion, "Original synthetic interpretation")
+        sources = self.client.get(self.study_detail + "report-links/")
+        self.assertEqual(sources.status_code, 200, sources.data)
+        snapshot = sources.data["results"][0]["source_snapshot"]
+        self.assertEqual(snapshot["study_uid"], self.study.study_uid)
 
     def test_final_report_source_links_are_immutable_with_idempotent_replay(self):
         report, path, category = self.reporting_draft()

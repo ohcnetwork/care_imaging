@@ -17,7 +17,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from model_bakery import baker
-from pydicom import dcmread
 from rest_framework.exceptions import ValidationError
 
 from care.emr.models import ActivityDefinition
@@ -33,9 +32,8 @@ from care_imaging.models import (
     StudyClinicalLink,
 )
 from care_imaging.tenancy import tenant_id
+from imaging_fixtures import generated_ct
 
-
-ROOT = Path(__file__).resolve().parents[2]
 ISSUER = "NATIVE-SECURITY-GENERATED"
 
 
@@ -95,14 +93,12 @@ class NativeIngestionScopeTests(CareAPITestBase):
         profile.enable()
         self.addCleanup(self.spool.cleanup)
         self.addCleanup(profile.disable)
-        self.dataset = dcmread(ROOT / "artifacts/seaweed/synthetic-a/ct-000.dcm")
-        self.dataset.StudyInstanceUID = self.binding.study_uid
-        self.dataset.SeriesInstanceUID = "2.25." + str(uuid.uuid4().int)
-        self.dataset.SOPInstanceUID = "2.25." + str(uuid.uuid4().int)
-        self.dataset.file_meta.MediaStorageSOPInstanceUID = self.dataset.SOPInstanceUID
-        self.dataset.PatientID = str(self.patient.external_id)
-        self.dataset.IssuerOfPatientID = ISSUER
-        self.dataset.AccessionNumber = self.binding.accession
+        self.dataset = generated_ct(
+            self.patient.external_id,
+            ISSUER,
+            self.binding.accession,
+            study_uid=self.binding.study_uid,
+        )
 
     def upload(self, dataset=None):
         content = BytesIO()

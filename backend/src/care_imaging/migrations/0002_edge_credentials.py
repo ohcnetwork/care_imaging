@@ -10,7 +10,6 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('care_imaging', '0001_initial'),
-        ('emr', '0090_diagnostic_report_revision'),
         ('facility', '0487_facility_extensions'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

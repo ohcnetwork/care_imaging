@@ -2102,8 +2102,6 @@ components:
           nullable: true
         report_status:
           type: string
-        report_revision:
-          type: integer
         id:
           type: string
           format: uuid
@@ -2128,25 +2126,17 @@ components:
         conclusion:
           type: string
           nullable: true
-        revision:
-          type: integer
         category:
           nullable: true
         note:
           type: string
-          nullable: true
-        supersedes:
-          type: string
-          format: uuid
           nullable: true
       required:
       - category
       - conclusion
       - id
       - note
-      - revision
       - status
-      - supersedes
     RequestedProcedurePriorityEnum:
       enum:
       - HIGH

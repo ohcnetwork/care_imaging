@@ -1,11 +1,7 @@
 """Real PostgreSQL/core API/Orthanc cancellation interleaving, no ORM mocks."""
 
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 from io import BytesIO
-import json
-import os
-from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 import uuid
@@ -14,7 +10,6 @@ from django.db import close_old_connections, connection
 from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 from model_bakery import baker
-from pydicom import dcmread
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
@@ -28,18 +23,13 @@ from care_imaging.archive import Orthanc
 from care_imaging.ingestion import ingest_file
 from care_imaging.models import ImagingOrder, ImagingStudy, SOPReceipt
 from care_imaging.tenancy import archive_config
+from imaging_fixtures import archive_credentials, generated_ct, requires_archive
 
 
-ROOT = Path(__file__).resolve().parents[2]
-PROFILE_NAME = os.environ.get("CARE_IMAGING_TEST_ARCHIVE_PROFILE", "enterprise")
-if PROFILE_NAME not in {"enterprise", "seaweed"}:
-    raise RuntimeError("Choose the task-local enterprise or seaweed archive fixture")
-PROFILE = ROOT / "artifacts" / PROFILE_NAME
-
-
+@requires_archive
 class IngestionCancellationRaceTests(TransactionTestCase):
     def test_cancel_committed_during_upload_prevents_subsequent_archive_store(self):
-        archive = json.loads((PROFILE / "secrets.json").read_text())["archives"]["a"]
+        archive = archive_credentials()
         activity_id = uuid.uuid4()
         with TemporaryDirectory(prefix="care-imaging-cancel-race-") as spool:
             with override_settings(
@@ -94,14 +84,9 @@ class IngestionCancellationRaceTests(TransactionTestCase):
                     created_by=user,
                 )
                 order = ImagingOrder.objects.get(service_request=sr)
-                dataset = deepcopy(dcmread(PROFILE / "synthetic-a/ct-000.dcm"))
-                dataset.StudyInstanceUID = "2.25." + str(uuid.uuid4().int)
-                dataset.SeriesInstanceUID = "2.25." + str(uuid.uuid4().int)
-                dataset.SOPInstanceUID = "2.25." + str(uuid.uuid4().int)
-                dataset.file_meta.MediaStorageSOPInstanceUID = dataset.SOPInstanceUID
-                dataset.PatientID = str(patient.external_id)
-                dataset.IssuerOfPatientID = "SYNTHETIC-RACE-UUID"
-                dataset.AccessionNumber = order.accession
+                dataset = generated_ct(
+                    patient.external_id, "SYNTHETIC-RACE-UUID", order.accession
+                )
                 output = BytesIO()
                 dataset.save_as(output, enforce_file_format=True)
                 payload = output.getvalue()

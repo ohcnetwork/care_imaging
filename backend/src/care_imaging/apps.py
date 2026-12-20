@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.conf import settings
 
 
 class CareImagingConfig(AppConfig):
@@ -12,11 +13,7 @@ class CareImagingConfig(AppConfig):
         from care.security.permissions.base import PermissionController
 
         PermissionController.register_permission_handler(ImagingPermissions)
-        from care.emr.registries.diagnostic_report import (
-            DiagnosticReportValidationRegistry,
-        )
-        from .reporting import validate_imaging_final
-
-        DiagnosticReportValidationRegistry.register(
-            "care_imaging.available_study", validate_imaging_final
-        )
+        # CARE loads plugins as Django apps before constructing its request handler.
+        middleware = "care_imaging.middleware.viewer_logout"
+        if middleware not in settings.MIDDLEWARE:
+            settings.MIDDLEWARE = [*settings.MIDDLEWARE, middleware]

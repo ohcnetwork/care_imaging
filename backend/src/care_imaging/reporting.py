@@ -3,17 +3,19 @@
 from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from .ingestion import lock_study_transaction
 from .models import (
     ImagingOrder,
     ImagingStudy,
+    NativeRequest,
     OrderStudyLink,
     ReportStudyLink,
     ReconciliationCase,
     SOPReceipt,
 )
-from .tenancy import archive_config, legacy_orders_enabled, scoped, setting
+from .tenancy import archive_config, legacy_orders_enabled, scoped
 
 
 def native_sources(report):
@@ -92,14 +94,12 @@ def validate_native_source(report, source):
         )
 
 
-def validate_imaging_final(report, *, actor):
-    report._care_imaging_final_sources = []
-    if not setting("CARE_IMAGING_TENANT_ID"):
-        return
-    sources = list(native_sources(report))
+@transaction.atomic
+def validate_imaging_final(report):
+    sources = native_sources(report)
     if sources:
-        # The core model holds its report transaction while these shared study
-        # locks prevent an intake/finalization race. The callback remains read-only.
+        # CARE saves the report inside its request transaction. Hold the same
+        # study locks as ingestion until that transaction completes.
         for source in sources:
             lock_study_transaction(source.study.study_uid)
         from care.emr.models.procedure import Procedure
@@ -123,8 +123,7 @@ def validate_imaging_final(report, *, actor):
                 if source.procedure is None:
                     raise ValidationError("Report Procedure source is unavailable")
             validate_native_source(report, source)
-        report._care_imaging_final_sources = sources
-        return
+        return sources
 
     # Existing legacy workflows retain their original gates. Native reporting
     # never creates an ImagingOrder merely to satisfy these checks.
@@ -134,15 +133,17 @@ def validate_imaging_final(report, *, actor):
         .first()
     )
     if order is None:
-        request = report.service_request
-        if request.category == "imaging" or (
-            request.activity_definition_id
-            and request.activity_definition.classification == "imaging"
+        # Other departments can also use CARE's imaging category. Only an
+        # order registered with this plugin requires a matched study.
+        if (
+            scoped(NativeRequest)
+            .filter(service_request_id=report.service_request_id)
+            .exists()
         ):
             raise ValidationError(
                 "An imaging report requires a matched image source before finalization"
             )
-        return
+        return []
     if report.pk is None:
         raise ValidationError(
             "Save an imaging draft and link its interpreted studies before finalizing"
@@ -174,3 +175,4 @@ def validate_imaging_final(report, *, actor):
             raise ValidationError(
                 "Every interpreted study must be available and matched to this patient and order"
             )
+    return []

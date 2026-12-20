@@ -262,21 +262,18 @@ class NativeReportTests(CareAPITestBase):
         self.assertEqual(snapshot["procedure_status"], "unknown")
 
     def test_source_inserted_after_validation_is_not_silently_signed(self):
-        from care.emr.registries.diagnostic_report import (
-            DiagnosticReportValidationRegistry,
-        )
         from care_imaging.reporting import validate_imaging_final
 
         first = self.study()
         report = self.report()
 
-        def validate_then_source_arrives(proposed, *, actor):
-            validate_imaging_final(proposed, actor=actor)
+        def validate_then_source_arrives(proposed):
+            validated = validate_imaging_final(proposed)
             self.study(number=2)
+            return validated
 
-        with patch.object(
-            DiagnosticReportValidationRegistry,
-            "validate",
+        with patch(
+            "care_imaging.reporting.validate_imaging_final",
             side_effect=validate_then_source_arrives,
         ):
             report.status = "final"
@@ -285,6 +282,17 @@ class NativeReportTests(CareAPITestBase):
         self.assertEqual(links.count(), 1)
         self.assertEqual(links.get().study_id, first.pk)
         self.assertIn("source_snapshot", links.get().meta)
+
+    def test_partial_save_without_status_does_not_freeze_a_draft(self):
+        study = self.study()
+        report = self.report()
+        report.status = "final"
+        report.note = "Only the note is being saved"
+        report.save(update_fields=["note"])
+        report.refresh_from_db()
+        self.assertEqual(report.status, "preliminary")
+        link = ReportStudyLink.objects.get(report=report, study=study)
+        self.assertNotIn("source_snapshot", link.meta)
 
     def test_final_noop_does_not_attach_late_new_source(self):
         first = self.study()
@@ -297,28 +305,23 @@ class NativeReportTests(CareAPITestBase):
             ReportStudyLink.objects.get(report=report, study=first).meta, before
         )
 
-    def test_native_amendment_inherits_sources_without_mutating_original(self):
+    def test_approval_through_care_records_the_validated_source(self):
         study = self.study()
-        report = self.report(status="final")
-        before = deepcopy(ReportStudyLink.objects.get(report=report, study=study).meta)
-        response = self.client.post(
-            f"/api/v1/patient/{self.patient.external_id}/diagnostic_report/{report.external_id}/amend/",
-            {"reason": "Synthetic versioned correction", "kind": "corrected"},
+        report = self.report()
+        response = self.client.patch(
+            f"/api/v1/patient/{self.patient.external_id}/diagnostic_report/{report.external_id}/",
+            {"status": "final", "category": report.category},
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.data)
-        successor = DiagnosticReport.objects.get(external_id=response.data["id"])
-        successor_link = ReportStudyLink.objects.get(report=successor, study=study)
-        self.assertNotIn("source_snapshot", successor_link.meta)
-        self.assertEqual(
-            ReportStudyLink.objects.get(report=report, study=study).meta, before
-        )
-        successor.status = "final"
-        successor.save()
-        successor_link.refresh_from_db()
-        self.assertIn("source_snapshot", successor_link.meta)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["status"], "final")
+        source = ReportStudyLink.objects.get(report=report, study=study)
+        self.assertEqual(source.meta["source_snapshot"]["study_uid"], study.study_uid)
 
-    def test_core_report_api_cannot_finalize_imaging_without_sources(self):
+    def test_registered_imaging_request_cannot_finalize_without_sources(self):
+        from care_imaging.native import binding_for
+
+        binding_for(self.request)
         response = self.client.post(
             f"/api/v1/patient/{self.patient.external_id}/diagnostic_report/",
             {
@@ -359,6 +362,11 @@ class NativeReportTests(CareAPITestBase):
     def test_unconfigured_plugin_preserves_core_finalization(self):
         report = self.report(status="final")
         self.assertEqual(report.status, "final")
+
+    def test_unregistered_imaging_order_uses_care_approval(self):
+        report = self.report(status="final")
+        self.assertEqual(report.status, "final")
+        self.assertFalse(ReportStudyLink.objects.filter(report=report).exists())
 
     def test_unlinked_core_report_finalization_remains_core_behavior(self):
         self.request.category = "laboratory"
@@ -571,9 +579,10 @@ class NativeReportTests(CareAPITestBase):
         self.study(number=2)
         approved = self.client.get(path)
         self.assertEqual(approved.status_code, 200, approved.data)
-        self.assertEqual(
-            approved.data["entry"][0]["resource"]["study"], diagnostic["study"]
-        )
+        final = approved.data["entry"][0]["resource"]
+        self.assertEqual(final["study"], diagnostic["study"])
+        self.assertEqual(final["status"], "final")
+        self.assertNotIn("issued", final)
 
     def test_native_measurement_source_must_be_authorized_and_verified(self):
         study = self.study()
@@ -682,7 +691,7 @@ class NativeReportTests(CareAPITestBase):
         self.assertEqual(view["sopUID"], fields["sop_uid"])
         report = DiagnosticReport.objects.get()
         report.conclusion = (
-            f"Finding\n\n![Site](care-report-image:{file_id}/50/left)"
+            f"Finding\n\n![Site \\[A\\]](care-report-image:{file_id}/50/left)"
             f"\n\n![Comparison](care-report-image:{file_id}/75/right)"
         )
         report.save()
@@ -711,7 +720,8 @@ class NativeReportTests(CareAPITestBase):
             self.assertEqual(resource["meta"]["tag"][0]["code"], "SUBSETTED")
         self.assertNotEqual(study["id"], str(ImagingStudy.objects.get().external_id))
         self.assertEqual(
-            [item["comment"] for item in diagnostic["media"]], ["Site", "Comparison"]
+            [item["comment"] for item in diagnostic["media"]],
+            ["Site [A]", "Comparison"],
         )
         self.assertEqual(diagnostic["media"][0]["link"], diagnostic["media"][1]["link"])
         files = FileUpload.objects.get(external_id=file_id)
@@ -853,6 +863,23 @@ class NativeReportTests(CareAPITestBase):
             if r["resourceType"] == "Provenance"
         ]
         self.assertCountEqual(origins, [item["link"] for item in diagnostic["media"]])
+
+    @patch.object(FileUpload.files_manager, "put_object")
+    def test_export_rejects_invalid_and_foreign_image_references(self, put):
+        fields = self.key_image_data()
+        figure_id = self.attach(fields).data["id"]
+        other = self.report()
+        path = f"/api/care_imaging/native/service-requests/{self.request.external_id}/reports/{other.external_id}/fhir/"
+        for reference in (
+            f"care-report-image:{figure_id}/50/left",  # Same order, different report.
+            f"care-report-image:{figure_id}/35/right",
+            f"care-report-image&#58;{figure_id}/50/center",
+        ):
+            with self.subTest(reference=reference):
+                DiagnosticReport.objects.filter(pk=other.pk).update(
+                    conclusion=f"![View]({reference})"
+                )
+                self.assertEqual(self.client.get(path).status_code, 400)
 
     @patch.object(FileUpload.files_manager, "put_object")
     def test_legacy_capture_keeps_source_without_fabricating_a_region(self, put):

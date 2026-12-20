@@ -56,42 +56,43 @@ def register_authorized_order(sender, instance, raw=False, **kwargs):
 
 @receiver(user_logged_out, dispatch_uid="care_imaging.logout_revoke")
 def revoke_viewer_on_logout(sender, user, **kwargs):
+    revoke_viewer_sessions(user)
+
+
+def revoke_viewer_sessions(user):
     if user is not None and setting("CARE_IMAGING_TENANT_ID"):
-        scoped(ViewerSession).filter(user=user, revoked_at__isnull=True).update(
-            revoked_at=timezone.now()
-        )
+        now = timezone.now()
+        scoped(ViewerSession).filter(
+            user=user, revoked_at__isnull=True, expires_at__gt=now
+        ).update(revoked_at=now)
 
 
 @receiver(
-    pre_save, sender=DiagnosticReport, dispatch_uid="care_imaging.report_previous_final"
+    pre_save, sender=DiagnosticReport, dispatch_uid="care_imaging.report_finalizing"
 )
-def remember_report_finality(sender, instance, raw=False, **kwargs):
-    instance._care_imaging_was_final = bool(
-        not raw
-        and instance.pk
-        and sender.objects.filter(pk=instance.pk, status="final").exists()
-    )
+def prepare_report_sources(sender, instance, raw=False, update_fields=None, **kwargs):
+    from .reporting import native_sources, validate_imaging_final
+
+    instance._care_imaging_sources = None
+    if raw or not setting("CARE_IMAGING_TENANT_ID"):
+        return
+    if instance.pk and sender.objects.filter(pk=instance.pk, status="final").exists():
+        return
+    if instance.status == "final":
+        if update_fields is None or "status" in update_fields:
+            instance._care_imaging_sources = validate_imaging_final(instance)
+    else:
+        instance._care_imaging_sources = native_sources(instance)
 
 
 @receiver(
     post_save, sender=DiagnosticReport, dispatch_uid="care_imaging.report_sources"
 )
 def capture_report_sources(sender, instance, raw=False, **kwargs):
-    if (
-        raw
-        or not setting("CARE_IMAGING_TENANT_ID")
-        or getattr(instance, "_care_imaging_was_final", False)
-    ):
+    # Use exactly the sources seen before the save, even if new images arrived.
+    native = getattr(instance, "_care_imaging_sources", None)
+    if raw or native is None:
         return
-    from .reporting import native_sources
-
-    native = (
-        getattr(instance, "_care_imaging_final_sources", None)
-        if instance.status == "final"
-        else None
-    )
-    if native is None:
-        native = list(native_sources(instance))
     legacy = (
         scoped(ImagingOrder)
         .filter(service_request_id=instance.service_request_id)
@@ -105,18 +106,6 @@ def capture_report_sources(sender, instance, raw=False, **kwargs):
     ):
         # A no-op save on a final report cannot silently add late-arriving data.
         return
-    if getattr(instance, "supersedes_id", None):
-        for previous in scoped(ReportStudyLink).filter(
-            report_id=instance.supersedes_id
-        ):
-            ReportStudyLink.objects.get_or_create(
-                report=instance,
-                study=previous.study,
-                defaults={
-                    "tenant_id": tenant_id(),
-                    "created_by": instance.created_by,
-                },
-            )
     for source in native:
         # Retain actual clinical identity on every draft/save. Final validation
         # additionally establishes complete custody before snapshot capture.

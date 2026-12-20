@@ -73,12 +73,8 @@ def order_detail(order, actor=None):
             "id": str(report.external_id),
             "status": report.status,
             "conclusion": report.conclusion,
-            "revision": getattr(report, "revision", 1),
             "category": report.category,
             "note": report.note,
-            "supersedes": str(report.supersedes.external_id)
-            if getattr(report, "supersedes_id", None)
-            else None,
         }
     from .permissions import facility_allowed, service_allowed
 

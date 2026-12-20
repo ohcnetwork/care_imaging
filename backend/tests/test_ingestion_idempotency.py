@@ -1,11 +1,8 @@
 """Real concurrent API/idempotency checks with PostgreSQL and Orthanc."""
 
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 from io import BytesIO
 import json
-import os
-from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
 import uuid
@@ -14,7 +11,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import close_old_connections
 from django.test import TransactionTestCase, override_settings
 from model_bakery import baker
-from pydicom import dcmread
 from rest_framework.test import APIClient
 
 from care.emr.models.activity_definition import ActivityDefinition
@@ -24,20 +20,15 @@ from care.emr.resources.activity_definition.spec import (
 )
 from care.utils.tests.base import CareAPITestBase
 from care_imaging.models import ImagingOrder, IngestSession, SOPReceipt
+from imaging_fixtures import archive_credentials, generated_ct, requires_archive
 
 
-ROOT = Path(__file__).resolve().parents[2]
-PROFILE_NAME = os.environ.get("CARE_IMAGING_TEST_ARCHIVE_PROFILE", "enterprise")
-if PROFILE_NAME not in {"enterprise", "seaweed"}:
-    raise RuntimeError("Choose the task-local enterprise or seaweed archive fixture")
-PROFILE = ROOT / "artifacts" / PROFILE_NAME
-
-
+@requires_archive
 class IngestionIdempotencyTests(TransactionTestCase):
     def setUp(self):
         super().setUp()
         self.spool = TemporaryDirectory(prefix="care-imaging-key-security-")
-        archive = json.loads((PROFILE / "secrets.json").read_text())["archives"]["a"]
+        archive = archive_credentials()
         activity_id = uuid.uuid4()
         self.profile = override_settings(
             CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
@@ -92,16 +83,9 @@ class IngestionIdempotencyTests(TransactionTestCase):
             created_by=self.user,
         )
         self.order = ImagingOrder.objects.get(service_request=sr)
-        dataset = deepcopy(dcmread(PROFILE / "synthetic-a/ct-000.dcm"))
-        dataset.StudyInstanceUID = "2.25." + str(uuid.uuid4().int)
-        dataset.SeriesInstanceUID = "2.25." + str(uuid.uuid4().int)
-        dataset.SOPInstanceUID = "2.25." + str(uuid.uuid4().int)
-        dataset.file_meta.MediaStorageSOPInstanceUID = dataset.SOPInstanceUID
-        dataset.PatientID, dataset.IssuerOfPatientID = (
-            str(self.patient.external_id),
-            "SYNTHETIC-IDEMPOTENCY",
+        dataset = generated_ct(
+            self.patient.external_id, "SYNTHETIC-IDEMPOTENCY", self.order.accession
         )
-        dataset.AccessionNumber = self.order.accession
         output = BytesIO()
         dataset.save_as(output, enforce_file_format=True)
         self.payload = output.getvalue()

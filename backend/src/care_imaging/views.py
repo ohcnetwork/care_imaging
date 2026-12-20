@@ -537,7 +537,6 @@ class ReportStudyLinkView(ImagingAPIView):
                 "report_id": str(link.report.external_id),
                 "study_id": str(study.external_id),
                 "report_status": link.report.status,
-                "report_revision": getattr(link.report, "revision", 1),
                 "source_snapshot": link.meta.get("source_snapshot"),
             }
             for link in links
@@ -569,9 +568,7 @@ class ReportStudyLinkView(ImagingAPIView):
             raise PermissionDenied("Report write permission is required")
         existing = scoped(ReportStudyLink).filter(report=report, study=study).first()
         if report.status == "final" and existing is None:
-            raise ValidationError(
-                "Final report sources are immutable; create an amendment before linking another study"
-            )
+            raise ValidationError("Cannot link another study to a final report")
         link, _ = ReportStudyLink.objects.get_or_create(
             report=report,
             study=study,

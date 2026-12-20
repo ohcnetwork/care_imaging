@@ -4,6 +4,7 @@ import base64
 import re
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from html import unescape
 from math import dist, isfinite
 from uuid import uuid5
 
@@ -15,7 +16,6 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
 from care.emr.models import DiagnosticReport, FileUpload, Observation
-from care.emr.models.diagnostic_report import REPORT_IMAGE, report_image_ids
 from care.security.authorization import AuthorizationController
 from care.security.authorization.file_upload import file_authorizer
 
@@ -29,7 +29,13 @@ from .reporting import native_sources, validate_native_source
 from .tenancy import archive_config, scoped
 from .views import ImagingAPIView, study_allowed
 
-# Only these single-frame SOP classes pass this deployment's ingestion profile.
+# CARE's editor stores the attachment UUID, width and alignment in Markdown.
+REPORT_IMAGE = re.compile(
+    r"!\[(?P<caption>(?:[^\[\]\\\r\n]|\\[^\r\n])*)\]\(care-report-image:"
+    r"(?P<file_id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
+    r"/(?:25|50|75|100)/(?:left|center|right)\)"
+)
+
 DCM = "http://dicom.nema.org/resources/ontology/DCM"
 URI = "urn:ietf:rfc:3986"
 SUBSETTED = {
@@ -78,24 +84,27 @@ def report_for(user, resource_id, report_id):
     return report
 
 
-def figures_for(user, report, inline_only=False):
+def figures_for(user, report, *, inline_ids=None):
     files = FileUpload.objects.filter(
         file_type="diagnostic_report",
         associating_id=str(report.external_id),
         upload_completed=True,
         is_archived=False,
     ).order_by("pk")
-    if inline_only:
-        ids = report_image_ids(report.conclusion)
-        files = list(files.filter(external_id__in=ids).select_related("created_by"))
-        if len(files) != len(ids):
+    if inline_ids is not None:
+        files = list(
+            files.filter(
+                external_id__in=inline_ids, meta__mime_type="image/png"
+            ).select_related("created_by")
+        )
+        if len(files) != len(inline_ids):
             raise ValidationError("A report image is no longer available")
     sources = {str(s.study.external_id): s for s in native_sources(report)}
     checked = set()
     for file in files:
         info = (file.meta or {}).get("care_imaging")
         if not info:
-            if inline_only:
+            if inline_ids is not None:
                 raise ValidationError(
                     "This imaging export requires viewer-captured figures"
                 )
@@ -286,11 +295,6 @@ def bundle_for(user, report):
 
     if report.status not in ("preliminary", "final", "registered", "partial"):
         raise ValidationError("Cannot export this report status")
-    status = (
-        "amended"
-        if report.status == "final" and report.supersedes_id
-        else report.status
-    )
     code = report.code or {}
     concept = {
         "text": code.get("display") or report.service_request.title or "Imaging report"
@@ -301,7 +305,7 @@ def bundle_for(user, report):
         "DiagnosticReport",
         report.external_id,
         meta=SUBSETTED,
-        status=status,
+        status=report.status,
         code=concept,
         subject=subject,
         basedOn=[order],
@@ -318,13 +322,15 @@ def bundle_for(user, report):
         ],
     )
     diagnostic = entries[0]["resource"]
-    if report.finalized_at:
-        diagnostic["issued"] = report.finalized_at.isoformat()
     text = report.conclusion or ""
-    placements = []
-    for match in REPORT_IMAGE.finditer(text):
-        caption = match.group().split("](care-report-image:")[0][2:]
-        placements.append((match["file_id"], re.sub(r"\\(.)", r"\1", caption)))
+    placements = [
+        (match["file_id"], re.sub(r"\\(.)", r"\1", match["caption"]))
+        for match in REPORT_IMAGE.finditer(text)
+    ]
+    # Reject malformed or escaped references instead of exporting them as text.
+    decoded = unescape(text).replace(r"\:", ":").replace(r"\-", "-")
+    if decoded.lower().count("care-report-image:") != len(placements):
+        raise ValidationError("Invalid inline report image reference")
     narrative = REPORT_IMAGE.sub("", text).strip()
     if narrative:
         diagnostic["conclusion"] = narrative
@@ -332,7 +338,11 @@ def bundle_for(user, report):
         obs = add("Observation", identifier, subject=subject, basedOn=[order], **fields)
         diagnostic.setdefault("result", []).append(obs)
 
-    selected = {str(row[0].external_id): row for row in figures_for(user, report, True)}
+    inline_ids = {key for key, _ in placements}
+    selected = {
+        str(row[0].external_id): row
+        for row in figures_for(user, report, inline_ids=inline_ids)
+    }
     studies, series, instances = {}, {}, {}
 
     def add_study(study):

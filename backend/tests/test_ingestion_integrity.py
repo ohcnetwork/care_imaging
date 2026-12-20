@@ -1,6 +1,6 @@
 """Real Orthanc + isolated CARE test DB adversarial ingestion checks.
 
-Requires the local synthetic enterprise fixture. Every test uses fresh DICOM UIDs
+Requires a local synthetic Orthanc archive. Every test uses fresh DICOM UIDs
 and its own clinical records/private spool. Existing seeded studies are untouched.
 Archive objects are deliberately preserved; no clinical/archive purge is invoked.
 """
@@ -9,8 +9,6 @@ from copy import deepcopy
 from datetime import timedelta
 import hashlib
 from io import BytesIO
-import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import uuid
@@ -20,7 +18,6 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
-from pydicom import dcmread
 from pydicom.uid import ImplicitVRLittleEndian
 
 from care.emr.models.activity_definition import ActivityDefinition
@@ -39,22 +36,17 @@ from care_imaging.models import (
     ViewerSession,
 )
 from care_imaging.tenancy import archive_config
+from imaging_fixtures import archive_credentials, generated_ct, requires_archive
 
-
-ROOT = Path(__file__).resolve().parents[2]
-PROFILE_NAME = os.environ.get("CARE_IMAGING_TEST_ARCHIVE_PROFILE", "enterprise")
-if PROFILE_NAME not in {"enterprise", "seaweed"}:
-    raise RuntimeError("Choose the task-local enterprise or seaweed archive fixture")
-PROFILE = ROOT / "artifacts" / PROFILE_NAME
 PREFIX = "/api/care_imaging/"
 ISSUER = "SYNTHETIC-SECURITY-UUID"
 
 
+@requires_archive
 class IngestionIntegrityTests(CareAPITestBase):
     @classmethod
     def setUpClass(cls):
-        secrets = json.loads((PROFILE / "secrets.json").read_text())
-        archive = secrets["archives"]["a"]
+        archive = archive_credentials()
         cls.profile = override_settings(
             CARE_IMAGING_LEGACY_WORKFLOW_ENABLED=True,
             CARE_IMAGING_TENANT_ID="security-ingestion",
@@ -71,7 +63,6 @@ class IngestionIntegrityTests(CareAPITestBase):
         except BaseException:
             cls.profile.disable()
             raise
-        cls.template = dcmread(PROFILE / "synthetic-a/ct-000.dcm")
 
     @classmethod
     def tearDownClass(cls):
@@ -129,14 +120,9 @@ class IngestionIntegrityTests(CareAPITestBase):
             created_by=self.user,
         )
         self.order = ImagingOrder.objects.get(service_request=self.sr)
-        self.dataset = deepcopy(self.template)
-        self.dataset.StudyInstanceUID = "2.25." + str(uuid.uuid4().int)
-        self.dataset.SeriesInstanceUID = "2.25." + str(uuid.uuid4().int)
-        self.dataset.SOPInstanceUID = "2.25." + str(uuid.uuid4().int)
-        self.dataset.file_meta.MediaStorageSOPInstanceUID = self.dataset.SOPInstanceUID
-        self.dataset.PatientID = str(self.patient.external_id)
-        self.dataset.IssuerOfPatientID = ISSUER
-        self.dataset.AccessionNumber = self.order.accession
+        self.dataset = generated_ct(
+            self.patient.external_id, ISSUER, self.order.accession
+        )
         self.dataset.StudyDescription = "Generated adversarial ingestion fixture"
         self.client.force_authenticate(user=self.user)
         self.archive = Orthanc(archive_config())

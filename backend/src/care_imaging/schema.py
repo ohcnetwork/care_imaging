@@ -45,10 +45,8 @@ class ReportSummary(s.Serializer):
     id = s.UUIDField()
     status = s.CharField()
     conclusion = s.CharField(allow_null=True)
-    revision = s.IntegerField()
     category = s.JSONField(allow_null=True)
     note = s.CharField(allow_null=True)
-    supersedes = s.UUIDField(allow_null=True)
 
 
 class OrderDetail(s.Serializer):
@@ -166,7 +164,6 @@ class ReportLinkInput(s.Serializer):
 class ReportLinkResult(s.Serializer):
     source_snapshot = s.JSONField(required=False, allow_null=True)
     report_status = s.CharField(required=False)
-    report_revision = s.IntegerField(required=False)
     id = s.UUIDField()
     report_id = s.UUIDField()
     study_id = s.UUIDField()
