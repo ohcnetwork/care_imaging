@@ -138,8 +138,7 @@
     "upstream_path": "dist/tailwind.css",
     "path": "src/components/ui/careui-state-variants.css",
     "sha256": "4c371f7a1ff5d219ae2f7ff28bd256b4346fd546fe46fbae22092e57db2f0fae",
-    "license": "MIT",
-    "license_file": "LICENSES/shadcn-MIT.txt"
+    "license": "MIT"
   },
   "new_dependencies": false,
   "fonts_and_theme": "Inherited from the pinned CARE host; semantic aliases only, no global theme or font import"

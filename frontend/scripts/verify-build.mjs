@@ -61,14 +61,7 @@ assert.doesNotMatch(
   /importShared\("use-sync-external-store|require_shim\(|\brequire_react\(|react\.production\.js/,
   "Use CARE's shared React without a second React runtime or extra host shims",
 );
-for (const notice of [
-  "LICENSE",
-  "NOTICE",
-  "CARE-UI-LICENSE",
-  "LICENSES/MulanPSL-2.0.txt",
-  "LICENSES/shadcn-MIT.txt",
-  "LICENSES/use-sync-external-store-MIT.txt",
-]) {
+for (const notice of ["LICENSE", "NOTICE", "CARE-UI-LICENSE"]) {
   assert.deepEqual(
     await readFile(new URL(notice, output)),
     await readFile(new URL(`../${notice}`, import.meta.url)),

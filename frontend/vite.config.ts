@@ -14,13 +14,8 @@ export default defineConfig({
       name: "care-imaging-assets",
       writeBundle({ dir }) {
         if (!dir) return;
-        for (const name of [
-          "LICENSE",
-          "NOTICE",
-          "CARE-UI-LICENSE",
-          "LICENSES",
-        ]) {
-          cpSync(name, path.join(dir, name), { recursive: true });
+        for (const name of ["LICENSE", "NOTICE", "CARE-UI-LICENSE"]) {
+          cpSync(name, path.join(dir, name));
         }
         cpSync("src/locale", path.join(dir, "locale"), { recursive: true });
       },
