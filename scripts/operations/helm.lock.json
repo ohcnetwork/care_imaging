@@ -1,6 +1,0 @@
-{
-  "version": "v4.3.2",
-  "url": "https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz",
-  "sha256": "d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983",
-  "platform": "linux-amd64"
-}

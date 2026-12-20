@@ -1,102 +1,42 @@
 # CARE Imaging
 
-A small imaging integration for CARE: a facility middleware transfers acquisitions,
-and clinicians use CARE's existing orders, procedures and reports.
+Open a study from a CARE service request, review the images and add marked views
+to a diagnostic report. CARE manages orders, procedures, observations and
+reports. A private Orthanc archive stores the original DICOM files.
 
-```mermaid
-flowchart LR
-    M[Modality] --> E[Facility middleware]
-    C[CARE service requests] -->|Worklist| E
-    E -->|Automatic original upload| A[Private Orthanc archive]
-    A --> V[Scoped OHIF viewer]
-    V --> R[CARE report workspace]
-```
+## Components
 
-The default frontend adds **View images** to CARE's native service-request/report
-flow. CARE's ActivityDefinition remains the requested procedure, native Procedure
-records performed activity, and DiagnosticReport remains the report authority.
-Choose **Report** in the viewer to open the native draft beside the study.
-Drag the divider to resize the pane. It autosaves edits and offers **Save
-draft** and an embedded **Preview**. Approval stays on the CARE order.
-Staff use CARE's existing procedure form. Uploading images never marks a
-procedure completed.
+| Directory | What it does |
+| --- | --- |
+| [backend](backend/README.md) | Connects orders to studies, checks access and issues short-lived viewer sessions. |
+| [frontend](frontend/README.md) | Adds **View images** to CARE and opens the report editor beside the study. |
+| [viewer](viewer/README.md) | Builds the OHIF viewer with measurement, annotation and image capture tools. |
+| [edge](edge/README.md) | Runs at the facility to transfer acquisitions and retry interrupted uploads. |
 
-For an order that requests structured results, enter them in **Observations**
-and choose **Save Results**. This saves the draft and records each result
-through CARE's existing workflow. An observation can be final before the
-report is approved. Pending result changes pause autosave. The Results tab
-and viewer share changes, and Review waits for unsaved results.
+## Setup
 
-Start a new report with **Create Report** or open an existing draft.
-Type directly in CARE's editor. To group figures, format **Findings** as a
-heading. Mark an image and choose **Add to report**. Review any readings
-before selecting **Include measurements in report**. **Save and insert**
-places the figure under an existing Findings heading or at the end of the
-report. **Pair with next** puts adjacent figures side by side. **Open source
-image** restores the source view and marks for new captures. The PDF
-preserves the layout.
+1. Install the backend in CARE and configure its private archive, patient
+   identifier issuer and activity-to-modality mapping.
+2. Serve the viewer and frontend on the CARE origin. Enable the frontend plugin
+   in CARE FE. The report panel uses CARE's `renderReport` callback.
+3. For automatic transfers, enroll the facility device and configure the edge
+   process for its locations.
 
-The middleware is a single Linux process with one private configuration and a
-durable local queue. It pulls eligible orders in configured CARE locations,
-keeps a scoped worklist cache and automatically uploads acquired originals.
-DICOM modality worklist publication is an explicitly configured option.
-Setup and genuine identity/content conflicts need operator attention;
-routine matched acquisitions do not need manual upload or a second order.
-[Middleware setup and commands](edge/README.md).
+The backend works with upstream CARE. No patch installation step is required.
+See [backend tests](backend/tests/README.md) and [frontend checks](frontend/VALIDATION.md)
+for local verification.
 
-Private Orthanc owns original DICOM and its detailed index. The backend stores
-technical clinical links and verified receipts, then authorizes short-lived
-study-scoped OHIF sessions. Browsers receive neither archive administration
-credentials nor arbitrary archive URLs. Existing data and the historical custom
-workflow are preserved without destructive migrations.
+## Review a study
 
-## Local development
+Open an encounter-backed imaging order and choose **View images**. Use **Report**
+to open or create a draft. Mark a slice and choose **Add to report**. Review
+any measurements before including them. In the editor, **Pair with next** places
+two adjacent figures side by side. **Open source image** returns to the saved
+view. Preview the report and approve it from the CARE order.
 
-The [frontend integration](host-changes/care_fe/README.md) pins the tested
-CARE frontend. The report panel uses the existing CARE
-API for a single author. The imaging backend separately needs
-[report image validation and finalization hooks](host-changes/care/README.md).
+The [workflow guide](backend/workflow.md) covers supported images, report
+attachments, API access and limitations. An upload alone never completes a
+procedure. The [earlier demo and test records](https://github.com/ohcnetwork/care_imaging/tree/2f1050ff58aa5a07a4521f43ce6018d0fb265a7d/docs)
+describe a previous integration.
 
-This workspace's generated synthetic preview runs inside actual CARE backend and
-frontend hosts. It is not a production deployment.
-
-```sh
-bash scripts/integration.sh status
-bash scripts/integration.sh up
-```
-
-Sign-in details and generated resource IDs stay in ignored private
-`artifacts/integration/seed-a.json`. The local preview uses port 3000.
-[Local orchestration](docs/runbooks/integration.md) describes setup, isolated
-hosts, private archive resources and safety checks. A complete clean-machine
-bootstrap remains unverified.
-
-## Scope and evidence
-
-The [input profiles](backend/src/care_imaging/profiles.py) accept single-frame,
-uncompressed Explicit VR Little Endian CT and MR (16-bit MONOCHROME2), plus
-DX For Presentation and CR (unsigned 8- or 16-bit MONOCHROME1 or MONOCHROME2).
-OHIF 3.13.18 and Cornerstone 5.6.8 provide stack viewing and guarded MPR for
-eligible volumes. These synthetic checks do not establish clinical accuracy
-or DICOM or FHIR conformance. The [report mapping](docs/limitations.md#report-api)
-is available only through the API. No AI service is required.
-
-| Reference | Purpose |
-|---|---|
-| [Native workflow decision](docs/adr/0009-native-care-workflow.md) | Exact host contracts, simplification and genuine gaps |
-| [Native implementation review](docs/native-care-review.md) | Actual 16-file automatic transfer, CARE reporting/viewer journey and verification |
-| [Host patch bundles](host-changes/) | Separately reviewable generic CARE/backend/frontend changes |
-| [Decision log](docs/decision-log.md) | Decisions and corrected assumptions |
-| [Limitations](docs/limitations.md) | Current validation and release boundaries |
-| [Historical implementation evidence](docs/implementation-review.md) | Earlier custom-workflow tests, screenshots and measurements |
-| [Viewer/storage selection](docs/upstream-current-selection.md) | Pinned official upstream artifacts and boundaries |
-| [License](LICENSE) | See notices for the [backend](backend/NOTICE), [middleware](edge/NOTICE) and [frontend](frontend/NOTICE) |
-
-The fresh native browser journey passed all 24 checks, including actual OHIF
-rendering, native report save/approval, immutable final content and clinical
-request completion. [Dated evidence and media hashes](docs/evidence/native-care-local.json).
-
-Two separately configured CARE deployments have independent databases, keys,
-archives, index databases, buckets and credentials. Shared-runtime tenant routing
-is not claimed. Existing clinical deployments, plugins and patient data remain
-untouched. No excluded radiology repository is a source or dependency.
+[License](LICENSE) · [Backend notices](backend/NOTICE) · [Frontend notices](frontend/NOTICE) · [Edge notices](edge/NOTICE)

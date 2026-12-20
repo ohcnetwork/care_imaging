@@ -2,7 +2,7 @@
 set -euo pipefail
 config_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd "$config_dir/../.." && pwd)
-source_dir=${OHIF_SOURCE:-/workspace/integration/ohif-upstream}
+source_dir=${OHIF_SOURCE:-$repo_dir/artifacts/ohif-upstream}
 if [[ ! -d "$source_dir/.git" ]]; then
   git clone --depth 1 --branch v3.13.18 https://github.com/OHIF/Viewers.git "$source_dir"
 fi

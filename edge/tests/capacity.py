@@ -5,8 +5,7 @@ import json
 import uuid
 from datetime import UTC, datetime
 
-import pydicom
-from protocols import AET, HOST, PORT, ROOT, call
+from protocols import AET, HOST, PORT, ROOT, call, ct_instance
 from pynetdicom import AE
 from pynetdicom.sop_class import CTImageStorage
 
@@ -17,11 +16,8 @@ def main():
     assert system["Name"] == "Synthetic facility edge"
     stats_before = call("/statistics")
     original_count = int(stats_before["CountInstances"])
-    manifest = json.loads((ROOT / "artifacts/synthetic/manifest.json").read_text())
-    source = ROOT / "artifacts/synthetic" / manifest["instances"][0]["path"]
-    ds = pydicom.dcmread(source)
+    ds = ct_instance()
     ds.SOPInstanceUID = "2.25." + str(uuid.uuid4().int)
-    ds.file_meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
     ds.Rows = ds.Columns = 1024
     ds.PixelData = b"\0\0" * (1024 * 1024)
     ae = AE(ae_title=AET)

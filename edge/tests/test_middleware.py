@@ -1,8 +1,8 @@
-"""Local contract/fault tests; real CARE/DICOM integration is care_relay.py."""
+"""Exercise the local queue and transport contracts without external services."""
 
+import copy
 import hashlib
 import io
-import copy
 import sys
 import tempfile
 import time
@@ -19,8 +19,8 @@ from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "edge/src"))
-from care_imaging_edge.agent import Agent, Config, PolicyError, State  # noqa: E402
-from care_imaging_edge.cli import main, run_cycle  # noqa: E402
+from care_imaging_edge.agent import Agent, Config, PolicyError, State
+from care_imaging_edge.cli import main, run_cycle
 
 
 class MiddlewareTests(unittest.TestCase):

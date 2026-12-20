@@ -1,7 +1,0 @@
-{
-  "upstream": "https://github.com/ohcnetwork/care_fe.git",
-  "base_commit": "6f8c5b4adc972fd687c7103571e5712a83d3e3c6",
-  "reporting_prs": [17607, 17608, 17609, 17611],
-  "integration_tree": "8571d9cf2ce9d08f80a94de75699b3d0a854e1fb",
-  "patches": ["0002-opt-in-error-telemetry.patch"]
-}

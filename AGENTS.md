@@ -1,6 +1,6 @@
 # CARE Imaging engineering constraints
 
-Start with the evidence and open gates in README.md and docs/limitations.md.
+Start with README.md and backend/workflow.md for the current scope and limitations.
 Keep each change independently reviewable. M0 remains historical evidence.
 Use isolated worktrees for the local CARE integration and keep the original
 host reference trees unchanged.
@@ -33,5 +33,4 @@ merely because image upload succeeded.
 - Use generated fixtures only. Keep runtime output under ignored artifacts/.
 - Evidence must distinguish source characterization, runtime observation and
   untested design. Passing M0 tests does not imply M1 security or conformance.
-- Run `python -m unittest discover -s tests/discovery -v` after discovery changes;
-  see README.md for pinned host checkout and real runtime proof commands.
+- Follow the testing instructions in backend/tests/README.md and frontend/README.md.

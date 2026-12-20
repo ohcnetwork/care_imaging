@@ -6,7 +6,7 @@ import threading
 import uuid
 from datetime import UTC, datetime
 
-from protocols import AET, HOST, PORT, ROOT
+from protocols import AET, HOST, PORT, ROOT, ct_instance
 from pydicom.dataset import Dataset
 from pynetdicom import AE, evt
 from pynetdicom.sop_class import (
@@ -20,8 +20,7 @@ def main():
     assert AET == "CARE_COMMIT", (
         "Run inside the private simulator container for reverse callback reachability"
     )
-    manifest = json.loads((ROOT / "artifacts/synthetic/manifest.json").read_text())
-    known = manifest["instances"][0]["sop_uid"]
+    known = ct_instance().SOPInstanceUID
     missing = "2.25." + str(uuid.uuid4().int)
     transaction = "2.25." + str(uuid.uuid4().int)
     completed = threading.Event()

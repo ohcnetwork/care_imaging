@@ -14,7 +14,8 @@ from io import BytesIO
 from pathlib import Path
 
 import pydicom
-from pydicom.dataset import Dataset
+from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.uid import ExplicitVRLittleEndian
 from pynetdicom import AE
 from pynetdicom.sop_class import (
     CTImageStorage,
@@ -28,6 +29,27 @@ HOST = os.environ.get("EDGE_DICOM_HOST", "127.0.0.1")
 PORT = int(os.environ.get("EDGE_DICOM_PORT", "4243"))
 AET = os.environ.get("EDGE_SIMULATOR_AET", "CARE_SYNTH")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def ct_instance():
+    """Stable synthetic source shared by C-STORE and Storage Commitment checks."""
+    ds = Dataset()
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    ds.PatientID = "SYNTHETIC-EDGE"
+    ds.StudyInstanceUID = "2.25.9001"
+    ds.SeriesInstanceUID = "2.25.9002"
+    ds.SOPInstanceUID = "2.25.9003"
+    ds.SOPClassUID = CTImageStorage
+    ds.Modality = "CT"
+    ds.Rows = ds.Columns = 16
+    ds.SamplesPerPixel = 1
+    ds.PhotometricInterpretation = "MONOCHROME2"
+    ds.BitsStored = ds.BitsAllocated = 16
+    ds.HighBit = 15
+    ds.PixelRepresentation = 0
+    ds.PixelData = bytes(range(256)) * 2
+    return ds
 
 
 def call(path, data=None, method=None):
@@ -131,9 +153,7 @@ def main():
     matches = [ds for status, ds in results if status.Status in (0xFF00, 0xFF01)]
     assert len(matches) == 1 and matches[0].PatientID == patient
     assert matches[0].ScheduledProcedureStepSequence[0].ScheduledStationAETitle == AET
-    manifest = json.loads((ROOT / "artifacts/synthetic/manifest.json").read_text())
-    source = ROOT / "artifacts/synthetic" / manifest["instances"][0]["path"]
-    ds = pydicom.dcmread(source)
+    ds = ct_instance()
     store = assoc.send_c_store(ds)
     assert store.Status == 0x0000
     assoc.release()

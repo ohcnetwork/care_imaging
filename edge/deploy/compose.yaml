@@ -28,7 +28,6 @@ services:
       - ../tests:/proof/edge/tests:ro
       - ../src:/proof/edge/src:ro
       - ../.venv/lib/python3.13/site-packages:/deps:ro
-      - ../../artifacts/synthetic:/proof/artifacts/synthetic:ro
       - ../../artifacts/edge/credentials.json:/proof/artifacts/edge/credentials.json:ro
       - ../../artifacts/edge/protocols-care_commit.json:/proof/artifacts/edge/protocols-care_commit.json
       - ../../artifacts/edge/storage-commitment.json:/proof/artifacts/edge/storage-commitment.json
