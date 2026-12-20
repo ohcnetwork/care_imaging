@@ -22,6 +22,11 @@ const css = await readFile(new URL("assets/" + sheet, output), "utf8");
 // even when the element has lg:flex. Likewise .flex overrides sm:hidden.
 assert.match(css, /@layer components\.care-imaging\s*\{/);
 assert.doesNotMatch(css, /@layer utilities\b/);
+assert.doesNotMatch(
+  css,
+  /\.ci-worklist-layout\b/,
+  "Legacy styles leaked into the viewer",
+);
 assert(
   !entry.includes("${__federation_expose_"),
   "Federation module placeholder was not resolved",
@@ -33,6 +38,11 @@ assert(manifestPath, "Remote must resolve its actual manifest artifact");
 const manifest = await readFile(
   new URL(`assets/${manifestPath.slice(2)}`, output),
   "utf8",
+);
+assert.doesNotMatch(
+  entry + manifest,
+  /@tanstack\/react-router/,
+  "CARE owns navigation in the native workflow",
 );
 // The standard CARE host shares React but has no store-shim providers.
 const storePath = manifest.match(
@@ -59,9 +69,17 @@ for (const notice of [
   "LICENSES/shadcn-MIT.txt",
   "LICENSES/use-sync-external-store-MIT.txt",
 ]) {
-  const content = await readFile(new URL(notice, output), "utf8");
-  assert(content.trim().length > 100, `Missing distribution notice: ${notice}`);
+  assert.deepEqual(
+    await readFile(new URL(notice, output)),
+    await readFile(new URL(`../${notice}`, import.meta.url)),
+    `Distribution notice differs from ${notice}`,
+  );
 }
+assert.deepEqual(
+  await readFile(new URL("locale/en.json", output)),
+  await readFile(new URL("../src/locale/en.json", import.meta.url)),
+  "The host must load the same English translations as the plugin",
+);
 process.stdout.write(
   "Federation remote entry: CSS and module references resolved\n",
 );

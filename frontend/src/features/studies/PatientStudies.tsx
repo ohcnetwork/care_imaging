@@ -14,7 +14,7 @@ import {
   Loading,
   PathLink,
   Status,
-} from "../../components/Common";
+} from "../../components/Legacy";
 
 /** Actual host PluginPatientWidgetProps subset; data remains server-authorized. */
 export function PatientStudies({

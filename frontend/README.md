@@ -49,19 +49,19 @@ ActivityDefinition report-code or observation configuration is still required to
 show CARE's report-creation controls. This remote does not create fake report
 codes, specimens or observations to bypass that gate.
 
-Historical `App`, worklist and custom report-editor source is preserved, with its
-former manifest in `src/legacyManifest.tsx`; it is not exported by the federation
-entry or registered in the default product. Previous dated validation describes
-that older surface and is not proof of the native-only workflow.
+The historical worklist and standalone report editor have their own entry in
+`src/legacyManifest.tsx`. Only that entry loads the old styles and router.
+The production build checks that both stay out of the native plugin.
 
 No image data, viewer tokens, or report drafts are persisted by this remote in
 localStorage or service worker caches. The existing CARE JWT is read according to
 its inspected authentication contract. Server responses remain authoritative for
 every permission, workflow gate, tenant and patient relationship.
 
-The source reuse and third-party notices are in LICENSE and NOTICE (also documented in NOTICE.md); Vite includes the applicable license files in the asset distribution. CI/browsers must test
-the remote inside the actual host; isolated URL-helper tests do not prove clinical
-workflows or gateway enforcement.
+The build copies the [license](LICENSE), [notices](NOTICE), third-party
+licenses and translations from `src/locale/` into the distribution. The host
+loads the same English translations as the embedded plugin. Test the remote
+inside CARE to verify workflows and gateway enforcement.
 
 Build note: the pinned originjs federation plugin requires `minify:false` with
 Vite 8, because Rolldown minification changes the quote syntax before its CSS

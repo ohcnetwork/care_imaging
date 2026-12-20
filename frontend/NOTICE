@@ -20,7 +20,7 @@ it does not relicense upstream artifacts. The exact versions and upstream
 licenses are recorded by package-lock.json and the generated SBOM.
 
 The production asset distribution includes LICENSE, CARE-UI-LICENSE, this NOTICE,
-and LICENSES/MulanPSL-2.0.txt through Vite's supported public directory copying.
+and LICENSES/MulanPSL-2.0.txt alongside the other third-party licenses.
 
 Additional CARE UI primitives (Card, Frame, Typography, Tabs, Select, Label,
 Field, Dialog, AlertDialog, Alert, Empty, Spinner, InputGroup and FilterSelect,

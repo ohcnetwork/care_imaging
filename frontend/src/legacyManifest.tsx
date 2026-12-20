@@ -1,11 +1,11 @@
 import { lazy, type ReactNode } from "react";
 import { ScanLine } from "lucide-react";
 import { ImagingApp, ImagingLanding, type ImagingPage } from "./App";
-import { ImagingProvider } from "./context";
-import { useImagingQuery, useImaging } from "./context";
+import { ImagingProvider, useImagingQuery, useImaging } from "./context";
 import type { Order, Page } from "./api/types";
-import { PathLink } from "./components/Common";
+import { PathLink } from "./components/Legacy";
 import "./styles.css";
+import "./legacy.css";
 import { PatientStudies } from "./features/studies/PatientStudies";
 
 const wrap = (node: ReactNode) => <ImagingProvider>{node}</ImagingProvider>;

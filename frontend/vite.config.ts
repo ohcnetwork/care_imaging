@@ -3,12 +3,28 @@ import { build } from "rolldown";
 import react from "@vitejs/plugin-react";
 import federation from "@originjs/vite-plugin-federation";
 import tailwindcss from "@tailwindcss/vite";
+import { cpSync } from "node:fs";
 import path from "node:path";
 
 export default defineConfig({
   plugins: [
     tailwindcss(),
     react(),
+    {
+      name: "care-imaging-assets",
+      writeBundle({ dir }) {
+        if (!dir) return;
+        for (const name of [
+          "LICENSE",
+          "NOTICE",
+          "CARE-UI-LICENSE",
+          "LICENSES",
+        ]) {
+          cpSync(name, path.join(dir, name), { recursive: true });
+        }
+        cpSync("src/locale", path.join(dir, "locale"), { recursive: true });
+      },
+    },
     {
       // CARE shares React via federation, not the two CommonJS shims
       // imported by Base UI. Convert just those imports to one ESM module.
@@ -37,13 +53,7 @@ export default defineConfig({
       name: "care_imaging_fe",
       filename: "remoteEntry.js",
       exposes: { "./manifest": "./src/manifest.tsx" },
-      shared: [
-        "react",
-        "react-dom",
-        "react-i18next",
-        "@tanstack/react-query",
-        "@tanstack/react-router",
-      ],
+      shared: ["react", "react-dom", "react-i18next", "@tanstack/react-query"],
     }),
   ],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },

@@ -20,7 +20,7 @@ import {
   Loading,
   PathLink,
   Status,
-} from "../../components/Common";
+} from "../../components/Legacy";
 
 export function Reconciliation({ facilityId }: { facilityId: string }) {
   const { t } = useImaging();

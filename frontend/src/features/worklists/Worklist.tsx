@@ -63,7 +63,7 @@ import {
   Loading,
   PathLink,
   Status,
-} from "../../components/Common";
+} from "../../components/Legacy";
 
 const PAGE_SIZE = 20;
 

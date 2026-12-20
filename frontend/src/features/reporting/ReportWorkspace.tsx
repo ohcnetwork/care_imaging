@@ -38,7 +38,7 @@ import {
   Loading,
   PathLink,
   Status,
-} from "../../components/Common";
+} from "../../components/Legacy";
 import { Viewer } from "../studies/Studies";
 
 export function ReportWorkspace({

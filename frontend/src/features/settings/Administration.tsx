@@ -9,7 +9,7 @@ import {
   Heading,
   Loading,
   Status,
-} from "../../components/Common";
+} from "../../components/Legacy";
 import { HardDrive, Network, ShieldCheck } from "lucide-react";
 
 export function Administration({ facilityId }: { facilityId: string }) {

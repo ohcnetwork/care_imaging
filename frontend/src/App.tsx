@@ -18,7 +18,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { useImaging } from "./context";
-import { Empty, Heading, PathLink } from "./components/Common";
+import { Empty, Heading, PathLink } from "./components/Legacy";
 import { Worklist } from "./features/worklists/Worklist";
 import { Studies, StudyDetail } from "./features/studies/Studies";
 import { ReportWorkspace } from "./features/reporting/ReportWorkspace";
