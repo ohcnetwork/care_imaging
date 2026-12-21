@@ -1,5 +1,6 @@
 import type { StackViewport, Types } from '@cornerstonejs/core';
 import * as tools from '@cornerstonejs/tools';
+import { validOutline } from './outline';
 import { readWindow } from './imaging';
 
 const markTools = {
@@ -30,6 +31,7 @@ export type Presentation = {
   zoom?: number;
   center?: Point;
   marks: SavedMark[];
+  contour?: Point[];
 };
 const handles: Record<Kind, number> = { length: 2, angle: 3, ellipse: 4, probe: 1, arrow: 2 };
 const kinds = Object.keys(markTools) as Kind[];
@@ -44,6 +46,7 @@ export function validPresentation(p: Presentation) {
   return p && numeric(p.width, 2, 1000000) && numeric(p.level, -1000000, 1000000) &&
     [0, 90, 180, 270].includes(p.rotation) && typeof p.invert === 'boolean' &&
     (p.zoom == null || numeric(p.zoom, 0.01, 100)) && (p.center == null || point(p.center)) &&
+    (p.contour === undefined || validOutline(p.contour)) &&
     Array.isArray(p.marks) && p.marks.length <= 32 && p.marks.every(mark =>
       mark && kinds.includes(mark.kind) && Array.isArray(mark.points) &&
       mark.points.length === handles[mark.kind] && mark.points.every(point) &&

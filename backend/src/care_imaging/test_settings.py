@@ -9,3 +9,6 @@ DATABASES = deepcopy(CORE_DATABASES)
 DATABASES["default"]["TEST"] = {
     "NAME": os.environ.get("CARE_IMAGING_TEST_DB", "test_care_imaging_plugin")
 }  # noqa: F405
+
+# Include the optional endpoint in the contract and isolated test URLconf.
+CARE_IMAGING_AI_POLICY = {"tenant_id": "test-only", "modalities": {}}

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spacingInfo, stackKey, supported } from './extension/src/profile.ts';
 
+import { validOutline, projectOutline } from './extension/src/outline.ts';
+
 const storage = '1.2.840.10008.5.1.4.1.1.';
 const item = (...Value) => ({ Value });
 function dataset(modality, suffix, bits = 16, photo = 'MONOCHROME2') {
@@ -60,4 +62,35 @@ test('one radiograph series cannot reuse an incompatible grayscale or calibratio
   assert.notEqual(stackKey(data), stackKey({ ...data, '00280A02': item('FIDUCIAL') }));
   assert.notEqual(stackKey(data), stackKey({ ...data, '00280030': item(0.4, 0.6) }));
   assert.equal(stackKey(data), stackKey({ ...data, '00080018': item('1.2.3.7') }));
+});
+
+
+test('CareAI outlines have bounded, distinct normalized coordinates and enclose an area', () => {
+  const shape = [[5, 30], [0, 1000], [999, 99]];
+  assert.equal(validOutline(shape), true);
+  for (const bad of [null, [1, 2], [[1,1], [2,2], [3,3]], [...shape, shape[1]],
+    [...shape, [1.5, 2]], [...shape, [1001, 500]], [...shape, ['8', 3]], Array(257).fill([1,1])])
+    assert.equal(validOutline(bad), false);
+});
+
+test('a saved CT outline follows zoom and rotation only on the referenced, loaded slice', () => {
+  let loaded = 'before';
+  let requested = 'target';
+  let scale = 1;
+  const viewport = {
+    getCornerstoneImage: () => ({ imageId:loaded }),
+    getCurrentImageId: () => requested,
+    getImageData: () => ({ dimensions:[401,201], imageData:{ indexToWorld: point=>point } }),
+    worldToCanvas: ([x,y]) => [100 + scale*y, 150 - scale*x],
+  };
+  const outline = {imageId:'target',points:[[100,0],[500,500],[0,1000]]};
+  assert.equal(projectOutline(viewport,outline), undefined);
+  loaded = 'target';
+  assert.deepEqual(projectOutline(viewport,outline), [[100,110],[200,-50],[300,150]]);
+  scale = 2;
+  assert.deepEqual(projectOutline(viewport,outline), [[100,70],[300,-250],[500,150]]);
+  requested = 'after';
+  assert.equal(projectOutline(viewport,outline), undefined);
+  loaded = 'after';
+  assert.equal(projectOutline(viewport,outline), undefined);
 });

@@ -34,7 +34,8 @@ tenant/archive from trusted deployment configuration.
   contract. Each DICOMweb request requires the session cookie.
 * `POST native/service-requests/{uuid}/key-images/` attaches a marked PNG
   to a preliminary report. The server checks the report, order, viewer session
-  and source receipt. The browser supplies the pixels and marks.
+  and source receipt. The browser can supply a capture or request a figure
+  rendered from the original with `suggested_regions`.
 * `GET native/service-requests/{uuid}/reports/{report}/views/` restores the saved
   presentation and mark geometry for an authorized source image.
 
@@ -44,6 +45,141 @@ Orders registered for image transfer require a matched study. Other CARE orders
 can follow their own reporting workflow. CARE controls editing of report text and
 files. The plugin does not lock final reports, prevent an attachment from being
 archived through CARE, or implement amendments.
+
+## Optional imaging assistance
+
+CareAI provides experimental suggestions for doctor review. Check the source
+images independently. A suggestion can be incorrect, point to the wrong area
+or miss an important feature. An empty result gives no assurance of a normal
+study. The imaging assistance endpoint never saves, signs or approves a report.
+
+The [deployment policy](README.md#deployment-policy) enables the optional
+module. The order's image list includes `assistant_modalities` only for
+linked modalities with configured workflows. If absent, use ordinary
+reporting without attempting discovery. This list is a hint. Authorization
+and study eligibility are checked independently for each request.
+
+The endpoint is `native/service-requests/{uuid}/imaging-ai/` under the same
+CARE prefix. An authenticated user needs access to the active imaging order,
+`can_write_diagnostic_report`, and the matching HttpOnly viewer cookie. The
+viewer study must be available, linked to this order and belong to the same
+patient, facility and archive. CARE rechecks access before sending data and
+before returning results.
+
+1. Call GET with `session_id` to see the study's `modality`, verified image
+   count (`total`) and the default model's `provider`, `model`, `max_images`
+   and `findings` fields. An optional `alternatives` array lists up to 12
+   other choices. Each choice has `can_draft` and `can_review`. The first
+   eligible choice is the default. Each provider and model pair occurs once.
+   A text-only model has `max_images: 0`. No eligible workflows returns 404.
+   Discovery sends no study data to Medispeak.
+2. After confirmation, POST JSON containing `session_id`, the chosen
+   `provider` and `model`, and `consent: true`. Supply exactly one task.
+   For `task: "findings"` or `task: "review"`, include a zero-based `offset`.
+   CARE checks the exact pair on every request, including later batches.
+   CARE enforces the current deployment permissions and model input limits.
+   An unavailable pair, unsupported findings request or response from a
+   different model returns 409. Refresh the choices and confirm again.
+3. Both preview tasks return one frame per image in verified receipt order,
+   up to eight at a time. Each frame has a one-based global `index` and its
+   original `series_uid` and `sop_uid`. CARE adds these identifiers locally.
+   Advance by the number of frames, including those with no suggestions.
+   Receipt order can differ from anatomical order, and the total can increase
+   as new images arrive.
+4. The findings task returns zero to three suggestions per frame in
+   `findings`. Each has a single printable line of `text` (1–300 characters)
+   and a `box`. An empty box `[]` means no location was suggested. Otherwise
+   the four integers `[ymin, xmin, ymax, xmax]` define a rectangle of positive
+   width and height. Both axes run from 0 to 1000 from the top left of the
+   original image, with y increasing downward and x increasing to the right.
+   The review task returns a technical quality label and reason per frame.
+5. For `task: "draft"`, supply up to 6,000 characters of `notes`. Draft returns
+   up to 8,000 characters of plain text. Only changes to spacing and line
+   breaks between unchanged words are accepted. Check the format before use.
+
+Local CT processors require a single CT series with 2–512 verified receipts.
+A local processor can be the default. It returns
+`volume: true`, `can_draft: false`, `can_review: false` and a required
+`ct_task` of `detection`, `segmentation` or `nodule_report`. The last
+generates findings and an impression as part of image processing.
+The separate `draft` task only formats clinician notes.
+
+For a volume, `max_images` equals `total`. Send one `findings` request with
+`offset: 0` and the exact `ct_task`. A removed or changed processor returns
+409 even if a gateway model has the same name. Refresh the available choices
+and confirm a new selection. Local processing never needs a gateway call.
+
+CARE rejects `ct_task` on technical review and draft requests. For note
+formatting, choose a separately approved model with `can_draft: true`,
+confirm the recipient and send that provider and model on a draft request.
+
+The local processor reads the original CT files, including headers, after
+the same receipt, identity and pixel profile checks used for previews.
+CARE sends no CT pixels to Medispeak in this mode. It verifies that the
+processor consumed every source and returned one result for each matching
+SOP UID. The same findings and box limits apply. CARE restores receipt order
+and withholds the response if the viewer loses access or the list of
+verified source images changes during processing.
+
+The trusted local processor can select up to four report images by adding
+`key_image` to the corresponding frames. Each selection has a unique
+one-based `number` in the anatomical stack (1 through `total`), the same
+finite `spacing_mm` between slices (greater than 0 and at most 100 mm),
+and a `role` of `target` or `context`. A selection requires exactly one
+target with findings. All other frames, including up to three selected
+context images, must have empty findings lists. Detection results without
+any `key_image` selections can include findings on multiple frames.
+Use `number` for display order and the verified `series_uid` and `sop_uid`
+for retrieval. The frame's `index` continues to reflect receipt order.
+CARE rejects selection metadata from the browser and from Medispeak.
+
+For segmentation or nodule reporting, a predicted region requires exactly one finding on the
+target frame. Its nonempty `box` encloses a `contour` of 3–256 integer
+`[x, y]` points on the same 0–1000 grid. The vertices must be distinct and
+the outline must enclose nonzero area. Omit the repeated closing
+vertex. If the model finds no region, every frame has an empty findings list
+and no key images. Other processors cannot supply contours.
+
+For `nodule_report`, send `ct_task: "nodule_report"` with the selected
+local assignment on the findings request. The target finding must include
+`impression` alongside `text`, `box` and `contour`. The impression is one
+printable line of 1–300 characters with no leading or trailing whitespace.
+Only this operation accepts an impression. If no candidate has a matched
+mask, the response carries no impression or other claim. Review the draft
+and source images independently. A local processing failure returns an
+error without sending images or text to a fallback service.
+
+To attach a CareAI illustration, send the source frame's identifiers to
+`key-images/` with `suggested_regions` as a JSON-encoded list of up to three
+nonempty boxes. Use `[]` for an unmarked illustration. Omit `image`,
+`presentation` and `include_measurements`. CARE renders the verified source
+and points an arrow at each box center. The browser supplies the regions,
+so a doctor must check each mark against the original.
+
+For a CT outline, include `suggested_contour` as JSON text of up to 4,096
+UTF-8 bytes, with exactly one box in `suggested_regions`. CARE validates
+the outline against that box, then draws a teal line and an arrow on the
+report PNG. The saved views endpoint returns the same normalized vertices
+in `presentation.contour` alongside the arrow in `presentation.marks`.
+The ordinary browser capture format does not accept a contour. The attached
+outline comes from the submitted coordinates, so review its alignment
+against the original image.
+
+For preview requests, CARE retrieves each original from the configured archive and checks the
+receipt length, SHA-256 digest, DICOM identifiers, modality and pixel profile.
+Only single-frame CT, MR, DX and CR with `BurnedInAnnotation=NO` are eligible.
+A positive recognizable-features flag, unsupported grayscale transformation
+or failed check stops the batch. The renderer masks unused bits, applies the
+first linear window or the observed range excluding padding, and sends an
+8-bit grayscale PNG up to 512 × 512 pixels and 300 KiB. Headers, UIDs,
+viewer annotations and patient fields stay in CARE.
+
+The renderer relies on accurate source flags. It cannot guarantee that every
+pixel is free of identifying information. Notes may also contain identifiers.
+Use only approved data and recipients. Preview ratings describe display
+quality at reduced resolution. They cannot establish clinical adequacy or
+support diagnosis. CARE makes no automatic retry or provider substitution.
+Service failures return generic errors without upstream response text.
 
 ## Facility middleware
 
@@ -76,8 +212,8 @@ Detector spacing alone cannot establish patient distances. MPR requires a
 uniform CT or MR volume with consistent geometry and at most 128 MiB of decoded
 pixels. Marked captures are available from the original stack only.
 
-The browser supplies report illustrations. The server cannot independently
-verify the pixels against the original DICOM. Synthetic testing does not
+For browser captures, the server cannot independently verify the supplied
+pixels against the original DICOM. Synthetic testing does not
 establish clinical accuracy, DICOM or FHIR conformance, or production readiness.
 
 ## Report API

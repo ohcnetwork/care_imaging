@@ -18,13 +18,14 @@ from rest_framework.response import Response
 from care.emr.models import DiagnosticReport, FileUpload
 from care.security.authorization import AuthorizationController
 
+from .archive import Orthanc
 from .domain import audit, authorized_clinical_order
 from .ingestion import lock_study_transaction
 from .models import SOPReceipt
 from .native import request_for
 from .presentation import parse_presentation
 from .reporting import native_sources, validate_native_source
-from .tenancy import scoped
+from .tenancy import archive_config, assistant_configured, scoped
 from .viewer import validated_session
 from .views import ImagingAPIView
 
@@ -43,7 +44,25 @@ class NativeKeyImage(serializers.Serializer):
     series_uid = serializers.CharField(max_length=64)
     sop_uid = serializers.CharField(max_length=64)
     name = serializers.CharField(max_length=160)
-    image = PNGUpload()
+    image = PNGUpload(required=not assistant_configured())
+    if assistant_configured():
+        from .ai.contours import MAX_CONTOUR_BYTES
+
+        suggested_regions = serializers.CharField(
+            required=False,
+            max_length=256,
+            help_text=(
+                "Instead of a captured PNG, render a CareAI figure from this source. "
+                "JSON array of up to three [top, left, bottom, right] boxes in "
+                "thousandths of the source image. An empty array adds no marks."
+            ),
+        )
+        suggested_contour = serializers.CharField(
+            required=False,
+            max_length=MAX_CONTOUR_BYTES,
+            trim_whitespace=False,
+            help_text="CT only. JSON array of 3–256 normalized [x, y] points inside the single suggested region. Up to 4096 UTF-8 bytes.",
+        )
     presentation = serializers.CharField(required=False, max_length=65536)
     include_measurements = serializers.BooleanField(required=False, default=False)
 
@@ -105,6 +124,8 @@ class NativeKeyImageView(ImagingAPIView):
             raise ValidationError("Supply one key image and its source identifiers")
         form.is_valid(raise_exception=True)
         data = form.validated_data
+        if "suggested_contour" in data and "suggested_regions" not in data:
+            raise ValidationError("A suggested contour requires one suggested region")
 
         # Follow the same report → study lock order as CARE finalization.
         report = get_object_or_404(
@@ -134,6 +155,34 @@ class NativeKeyImageView(ImagingAPIView):
             verified_at__isnull=False,
         )
         state = {}
+        if "suggested_regions" in data:
+            if (
+                "image" in data
+                or "presentation" in data
+                or data["include_measurements"]
+            ):
+                raise ValidationError("Supply either a capture or suggested regions")
+            from .ai.policy import policy_for
+            from .ai.previews import suggested_figure
+
+            rules = policy_for(source.study.modality)
+            if not any(
+                "ct_task" in rule or "findings" in rule["tasks"] for rule in rules
+            ):
+                raise PermissionDenied("Suggested images are disabled for this study")
+            content, view = suggested_figure(
+                Orthanc(archive_config()),
+                receipt,
+                source.study.modality,
+                data["suggested_regions"],
+                data.get("suggested_contour"),
+            )
+            validated_session(request, data["session_id"])
+            state.update(presentation=view, include_measurements=False, suggested=True)
+        elif "image" in data:
+            content = clean_png(data["image"])
+        else:
+            raise ValidationError("Missing image")
         if "presentation" in data:
             state["presentation"] = parse_presentation(
                 data["presentation"], source.study.modality
@@ -141,7 +190,6 @@ class NativeKeyImageView(ImagingAPIView):
             state["include_measurements"] = data["include_measurements"]
         elif data["include_measurements"]:
             raise ValidationError("Missing measurement data")
-        content = clean_png(data["image"])
         attachment = FileUpload.objects.create(
             file_type="diagnostic_report",
             file_category="unspecified",

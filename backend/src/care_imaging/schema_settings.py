@@ -13,3 +13,6 @@ REST_FRAMEWORK = {
         "config.authentication.CustomJWTAuthentication",
     ),
 }  # noqa: F405
+
+# Include the optional endpoint in the contract and isolated test URLconf.
+CARE_IMAGING_AI_POLICY = {"tenant_id": "test-only", "modalities": {}}

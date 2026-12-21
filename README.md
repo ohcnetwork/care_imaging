@@ -26,6 +26,24 @@ The backend works with upstream CARE. No patch installation step is required.
 See [backend tests](backend/tests/README.md) and [frontend checks](frontend/VALIDATION.md)
 for local verification.
 
+## Optional CareAI
+
+The default installation runs independently. Viewing, manual annotations,
+measurements and report editing require no AI service, model or token.
+The same release includes an optional [backend module](backend/src/care_imaging/ai/)
+and a [frontend module](frontend/src/features/ai/) loaded on demand.
+
+| Deployment | Configuration |
+| --- | --- |
+| Standard imaging | Leave both AI policy settings unset. |
+| Local CT only | Register installed processors and enable them in the [example policy](backend/ai-policy.example.json). No gateway is needed. |
+| Gateway or mixed | Assign models to an inference account and list the allowed tasks per modality alongside any local processors. |
+
+The [deployment guide](backend/README.md#deployment-policy) covers workflow
+selection and defaults. CareAI requires a host with
+`supportsReportAssistant`. Local model workers and weights are installed
+separately. The clinician reviews the output in the existing report editor.
+
 ## Review a study
 
 Open an encounter-backed imaging order and choose **View images**. Use **Report**

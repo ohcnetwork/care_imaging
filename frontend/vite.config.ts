@@ -52,6 +52,13 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
-  build: { target: "es2022", minify: false, cssCodeSplit: false },
+  build: {
+    target: "es2022",
+    minify: false,
+    cssCodeSplit: false,
+    // The host chooses the remote mount. Keep deferred imports relative
+    // to the manifest instead of preloading from the host's /assets/.
+    modulePreload: false,
+  },
   preview: { port: 4173, host: "127.0.0.1", strictPort: true },
 });

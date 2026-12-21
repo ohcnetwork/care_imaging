@@ -34,6 +34,7 @@ from care_imaging.models import (
     SOPReceipt,
     StudyClinicalLink,
 )
+from care_imaging.tests.test_profiles import instance
 
 IMAGE_METADATA = [
     {
@@ -44,6 +45,16 @@ IMAGE_METADATA = [
         "00280010": {"Value": [12]},
     }
 ]
+
+
+FIGURE_POLICY = {
+    "tenant_id": "native-report-a",
+    "modalities": {
+        "CT": [
+            {"provider": "Local", "model": "Synthetic", "ct_task": "segmentation"},
+        ]
+    },
+}
 
 
 @override_settings(
@@ -79,7 +90,7 @@ class NativeReportTests(CareAPITestBase):
         )
         self.client.force_authenticate(self.user)
 
-    def study(self, number=1, *, complete=True, procedure=None):
+    def study(self, number=1, *, complete=True, procedure=None, original=None):
         study = ImagingStudy.objects.create(
             patient=self.patient,
             facility=self.facility,
@@ -110,8 +121,8 @@ class NativeReportTests(CareAPITestBase):
                 study_uid=study.study_uid,
                 series_uid=f"2.25.931{number}",
                 sop_uid=f"2.25.932{number}",
-                checksum="a" * 64,
-                byte_count=100,
+                checksum=sha256(original).hexdigest() if original else "a" * 64,
+                byte_count=len(original) if original else 100,
                 archive_instance_id=f"synthetic-instance-{number}",
                 verified_at=timezone.now(),
                 created_by=self.user,
@@ -376,8 +387,8 @@ class NativeReportTests(CareAPITestBase):
         self.assertEqual(report.status, "final")
         self.assertFalse(ReportStudyLink.objects.filter(report=report).exists())
 
-    def key_image_data(self, modality="CT"):
-        study = self.study()
+    def key_image_data(self, modality="CT", original=None):
+        study = self.study(original=original)
         study.modality = modality
         study.save(update_fields=["modality"])
         report = self.report()
@@ -405,6 +416,121 @@ class NativeReportTests(CareAPITestBase):
             {**fields, "image": SimpleUploadedFile("frame.png", content, "image/png")},
             format="multipart",
         )
+
+    def test_disabled_assistant_keeps_manual_image_upload(self):
+        fields = self.key_image_data()
+        url = f"/api/care_imaging/native/service-requests/{self.request.external_id}/key-images/"
+        with (
+            override_settings(CARE_IMAGING_AI_POLICY=None),
+            patch.object(FileUpload.files_manager, "put_object") as put,
+        ):
+            result = self.client.post(
+                url, {**fields, "suggested_regions": "[]"}, format="multipart"
+            )
+            self.assertEqual(result.status_code, 403)
+            put.assert_not_called()
+            self.assertEqual(self.attach(fields).status_code, 201)
+            put.assert_called_once()
+
+    @override_settings(CARE_IMAGING_AI_POLICY=FIGURE_POLICY)
+    @patch("care_imaging.ai.previews.suggested_figure")
+    @patch.object(FileUpload.files_manager, "put_object")
+    def test_suggested_image_keeps_source_and_requires_one_input(self, put, render):
+        fields = self.key_image_data()
+        fields["suggested_regions"] = "[[100,100,200,200]]"
+        url = f"/api/care_imaging/native/service-requests/{self.request.external_id}/key-images/"
+        self.assertEqual(self.attach(fields).status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                url, {**fields, "include_measurements": True}, format="multipart"
+            ).status_code,
+            400,
+        )
+        render.assert_not_called()
+        render.return_value = BytesIO(b"fixture"), {"marks": []}
+        response = self.client.post(url, fields, format="multipart")
+        self.assertEqual(response.status_code, 201, response.data)
+        row = FileUpload.objects.get(external_id=response.data["id"])
+        source = row.meta["care_imaging"]
+        self.assertTrue(source["suggested"])
+        self.assertFalse(source["include_measurements"])
+        self.assertEqual(
+            source["receipt_id"], str(SOPReceipt.objects.get().external_id)
+        )
+        put.assert_called_once()
+
+    @override_settings(CARE_IMAGING_AI_POLICY=FIGURE_POLICY)
+    @patch.object(FileUpload.files_manager, "put_object")
+    @patch.object(Orthanc, "retrieve_instance")
+    def test_ct_contour_round_trip_uses_verified_source_and_saved_view(
+        self, retrieve, put
+    ):
+        ds = instance("CT")
+        ds.BurnedInAnnotation = "NO"
+        ds.StudyInstanceUID = "2.25.9301"
+        ds.SeriesInstanceUID = "2.25.9311"
+        ds.SOPInstanceUID = ds.file_meta.MediaStorageSOPInstanceUID = "2.25.9321"
+        ds.Rows, ds.Columns = 601, 1201
+        ds.PixelData = bytes(ds.Rows * ds.Columns * 2)
+        from care_imaging.tests.test_imaging_ai import encode, response
+
+        original = encode(ds)
+        fields = self.key_image_data(original=original)
+        retrieve.return_value = response(original)
+        contour = [[600, 100], [900, 100], [900, 400], [600, 400]]
+        base = f"/api/care_imaging/native/service-requests/{self.request.external_id}/"
+        submitted = {
+            **fields,
+            "suggested_regions": "[[100,600,400,900]]",
+            "suggested_contour": json.dumps(contour),
+        }
+        self.assertEqual(self.attach(submitted).status_code, 400)
+        self.assertEqual(
+            self.attach(
+                {**fields, "suggested_contour": json.dumps(contour)}
+            ).status_code,
+            400,
+        )
+        for changes in (
+            {"suggested_regions": "[]"},
+            {"suggested_contour": " " * 4096 + json.dumps(contour)},
+            {"suggested_contour": "[[1,1],[2,2],[3,3]]"},
+        ):
+            self.assertEqual(
+                self.client.post(
+                    base + "key-images/", {**submitted, **changes}, format="multipart"
+                ).status_code,
+                400,
+            )
+        retrieve.assert_not_called()
+        put.assert_not_called()
+        created = self.client.post(base + "key-images/", submitted, format="multipart")
+        self.assertEqual(created.status_code, 201, created.data)
+        retrieve.assert_called_once()
+        put.assert_called_once()
+        with Image.open(put.call_args.args[1]) as image:
+            self.assertEqual(image.width, 1024)
+            self.assertEqual(
+                image.getpixel(
+                    (round((image.width - 1) * 0.6), round((image.height - 1) * 0.25))
+                ),
+                (32, 211, 194),
+            )
+            self.assertIn((255, 202, 71), [color for _, color in image.getcolors()])
+        views = self.client.get(base + f"reports/{fields['report_id']}/views/")
+        self.assertEqual(views.status_code, 200, views.data)
+        view = views.data["views"][0]
+        self.assertEqual(view["id"], created.data["id"])
+        self.assertEqual(view["sopUID"], fields["sop_uid"])
+        state = view["presentation"]
+        self.assertEqual(state["contour"], contour)
+        self.assertEqual(state["marks"][0]["kind"], "arrow")
+        self.assertEqual(state["marks"][0]["points"][0], [900, 150])
+        # Browser captures cannot smuggle a contour into ordinary annotations.
+        self.assertEqual(
+            self.attach({**fields, "presentation": json.dumps(state)}).status_code, 400
+        )
+        put.assert_called_once()
 
     @patch.object(FileUpload.files_manager, "put_object")
     def test_key_image_is_native_attachment_with_verified_source(self, put):

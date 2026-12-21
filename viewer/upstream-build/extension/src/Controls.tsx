@@ -174,7 +174,7 @@ function Display({ instance, view, setWindow, setZoom, mpr, fit }) {
   </>;
 }
 
-export function Inspector({ close, tab, setTab, marks, manager, canUndo, navigate, mpr, reportAction, ...props }) {
+export function Inspector({ close, tab, setTab, marks, manager, canUndo, navigate, mpr, reportAction, outlineAction, ...props }) {
   return <aside className="care-inspector" aria-label="Image controls">
     <header>
       <button aria-pressed={tab === 'display'} onClick={() => setTab('display')}>Display</button>
@@ -182,6 +182,7 @@ export function Inspector({ close, tab, setTab, marks, manager, canUndo, navigat
       <Action icon={X} label="Close details" onClick={close}/>
     </header>
     <div className="care-inspector-scroll">
+      {outlineAction}
       {tab === 'display' ? props.instance && <Display mpr={mpr} {...props}/> : <>
         <section>
           <h2><Ruler/>Measurements</h2>

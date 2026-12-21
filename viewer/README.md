@@ -33,3 +33,13 @@ the session cookie. Reject missing or invalid session paths. The
 [backend](../backend/src/care_imaging/viewer.py) authorizes access and
 generates the configuration per session. Keep it uncached and route all
 DICOMweb requests through CARE.
+
+## Review an outlined report image
+
+On a CT image restored from CARE, a model outline can appear beside the
+editable arrow. The viewer projects the normalized boundary into the
+camera on each render. It is visible only on the referenced source and
+is hidden while a different frame is loading or an MPR is open. Use
+**Hide outline** to inspect the pixels and **Show outline** to compare.
+The model outline is read-only. Hide it before adding a separate manual
+capture. These controls do not run a model in the browser.

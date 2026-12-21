@@ -81,76 +81,71 @@ def spool_upload(upload):
     return path, digest.hexdigest(), size
 
 
+def read_pixel_header(source, size):
+    """Check transfer syntax and pixel bounds before any decoding or allocation."""
+    from pydicom.filereader import data_element_generator, read_partial
+
+    pixel = {}
+    if source.read(132)[128:] != b"DICM":
+        raise ValidationError("A DICOM Part 10 file is required")
+
+    def stop_file_meta(tag, vr, length):
+        if tag.group != 2:
+            return True
+        if length == 0xFFFFFFFF or vr == "SQ" or source.tell() + length > 1024 * 1024:
+            raise ValidationError("DICOM file metadata exceeds the supported limit")
+        return False
+
+    # Bound file-meta values before read_partial's file-meta reader can
+    # allocate them. Use pydicom's own explicit-LE parser with deferral.
+    # Reject unsupported syntax before read_partial could decompress
+    # a deflated dataset. Only the file meta has been examined so far.
+    syntax = None
+    for element in data_element_generator(
+        source, False, True, stop_when=stop_file_meta, defer_size=1024
+    ):
+        if int(element.tag) == 0x00020010:
+            if syntax is not None or element.VR != "UI" or not element.value:
+                raise ValidationError("Invalid DICOM transfer syntax")
+            syntax = element.value.rstrip(b"\0").decode("ascii")
+    if syntax != ExplicitVRLittleEndian:
+        raise ValidationError(
+            "Only Explicit VR Little Endian transfer syntax is supported"
+        )
+    source.seek(0)
+
+    def stop_at_pixel(tag, vr, length):
+        if int(tag) == 0x7FE00010:
+            pixel.update(length=length, offset=source.tell())
+            return True
+        if source.tell() > 1024 * 1024 or (
+            length != 0xFFFFFFFF and length > 1024 * 1024
+        ):
+            raise ValidationError("DICOM metadata exceeds the supported header limit")
+        if int(tag) in {0x7FE00008, 0x7FE00009}:
+            raise ValidationError("Floating point pixel data is unsupported")
+        return False
+
+    data = read_partial(source, stop_when=stop_at_pixel, defer_size=1024)
+    if data.file_meta.TransferSyntaxUID != syntax or not pixel:
+        raise ValidationError("Transfer syntax mismatch or missing PixelData")
+    modality, expected = pixel_profile(data)
+    if pixel["length"] != expected or pixel["offset"] + expected > size:
+        raise ValidationError(
+            "DICOM pixel data is truncated or has an invalid declared length"
+        )
+    if str(data.file_meta.MediaStorageSOPInstanceUID) != str(
+        data.SOPInstanceUID
+    ) or str(data.file_meta.MediaStorageSOPClassUID) != str(data.SOPClassUID):
+        raise ValidationError("DICOM file meta identifiers conflict with the dataset")
+    return data, modality, pixel["offset"], expected
+
+
 def parse_dicom(path):
     try:
-        from pydicom.filereader import data_element_generator, read_partial
-
-        pixel = {}
         with Path(path).open("rb") as source:
-            if source.read(132)[128:] != b"DICM":
-                raise ValidationError("A DICOM Part 10 file is required")
-
-            def stop_file_meta(tag, vr, length):
-                if tag.group != 2:
-                    return True
-                if (
-                    length == 0xFFFFFFFF
-                    or vr == "SQ"
-                    or source.tell() + length > 1024 * 1024
-                ):
-                    raise ValidationError(
-                        "DICOM file metadata exceeds the supported limit"
-                    )
-                return False
-
-            # Bound file-meta values before read_partial's file-meta reader can
-            # allocate them. Use pydicom's own explicit-LE parser with deferral.
-            # Reject unsupported syntax before read_partial could decompress
-            # a deflated dataset. Only the file meta has been examined so far.
-            syntax = None
-            for element in data_element_generator(
-                source, False, True, stop_when=stop_file_meta, defer_size=1024
-            ):
-                if int(element.tag) == 0x00020010:
-                    if syntax is not None or element.VR != "UI" or not element.value:
-                        raise ValidationError("Invalid DICOM transfer syntax")
-                    syntax = element.value.rstrip(b"\0").decode("ascii")
-            if syntax != ExplicitVRLittleEndian:
-                raise ValidationError(
-                    "Only Explicit VR Little Endian transfer syntax is supported"
-                )
-            source.seek(0)
-
-            def stop_at_pixel(tag, vr, length):
-                if int(tag) == 0x7FE00010:
-                    pixel.update(length=length, offset=source.tell())
-                    return True
-                if source.tell() > 1024 * 1024 or (
-                    length != 0xFFFFFFFF and length > 1024 * 1024
-                ):
-                    raise ValidationError(
-                        "DICOM metadata exceeds the supported header limit"
-                    )
-                if int(tag) in {0x7FE00008, 0x7FE00009}:
-                    raise ValidationError("Floating point pixel data is unsupported")
-                return False
-
-            data = read_partial(source, stop_when=stop_at_pixel, defer_size=1024)
-        if data.file_meta.TransferSyntaxUID != syntax or not pixel:
-            raise ValidationError("Transfer syntax mismatch or missing PixelData")
-        modality, expected = pixel_profile(data)
-        if (
-            pixel["length"] != expected
-            or pixel["offset"] + expected > Path(path).stat().st_size
-        ):
-            raise ValidationError(
-                "DICOM pixel data is truncated or has an invalid declared length"
-            )
-        if str(data.file_meta.MediaStorageSOPInstanceUID) != str(
-            data.SOPInstanceUID
-        ) or str(data.file_meta.MediaStorageSOPClassUID) != str(data.SOPClassUID):
-            raise ValidationError(
-                "DICOM file meta identifiers conflict with the dataset"
+            data, modality, _, _ = read_pixel_header(
+                source, os.fstat(source.fileno()).st_size
             )
         values = {
             "study_uid": str(data.StudyInstanceUID),

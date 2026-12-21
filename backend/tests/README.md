@@ -17,6 +17,27 @@ These tests generate CT files in memory and cover permissions, viewer session
 revocation, metadata links, procedure associations and quarantine. They require
 no archive or seeded demo data.
 
+The package tests include `care_imaging.tests.test_imaging_ai`. They generate
+CT, MR, DX and CR instances in memory, issue real CARE viewer grants and
+intercept the archive and Medispeak network calls. They cover image bounds,
+metadata removal, consent, permission changes, session revocation, pagination,
+assignment and findings availability, frame order, box and text validation,
+unchanged note content and sanitized failures. Multi-model cases cover
+malformed or duplicate options, per-model batch sizes, revoked assignments,
+changed defaults and responses from a different model. Local volume tests
+use an in-process test callable and generated CT files. They cover single-series
+eligibility, buffer lifetime, exact source matching, target and context
+image validation, malformed results, late arrivals, revocation and separate
+consent for note formatting. Segmentation tests check processor selection,
+duplicate assignments, contour bounds, empty results and the rendered CT
+outline and arrow returned by the report workflow. Nodule report tests cover
+target-only impressions, missing masks, invalid text and failure without
+remote fallback. Policy tests in `test_ai_policy` and `test_imaging_ai`
+cover tenant binding, private files, inline JSON, per-modality defaults,
+local operation without gateway credentials, disallowed submissions and
+policy changes during a request.
+No account token or model weights are required.
+
 ## Optional Orthanc tests
 
 Use a dedicated local test archive. These tests write synthetic instances with

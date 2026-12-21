@@ -35,29 +35,36 @@ const manifestPath = entry.match(
   /__federation_import\(["'](\.\/__federation_expose_Manifest-[^"']+)["']\)/,
 )?.[1];
 assert(manifestPath, "Remote must resolve its actual manifest artifact");
-const manifest = await readFile(
-  new URL(`assets/${manifestPath.slice(2)}`, output),
-  "utf8",
-);
+// Follow static chunks because the shared store adapter and UI can land in
+// different files when optional features are split out.
+const chunks = new Map();
+async function loadChunk(path) {
+  if (chunks.has(path)) return;
+  const source = await readFile(new URL(path, output), "utf8");
+  chunks.set(path, source);
+  for (const [, file] of source.matchAll(/^import .* from "\.\/([^"]+\.js)"/gm))
+    await loadChunk("assets/" + file);
+}
+await loadChunk("assets/" + manifestPath.slice(2));
+const viewer = [...chunks.values()].join("\n");
+const optional = viewer.match(/import\("\.\/(ai-[^"]+\.js)"\)/)?.[1];
+assert(optional, "The assistant should load on demand");
+assert(!chunks.has("assets/" + optional), "Assistant bundled with the viewer");
+await loadChunk("assets/" + optional);
+const modules = [...chunks.values()].join("\n");
 assert.doesNotMatch(
-  entry + manifest,
+  entry + modules,
   /@tanstack\/react-router/,
   "CARE owns navigation in the native workflow",
 );
 // The standard CARE host shares React but has no store-shim providers.
-const storePath = manifest.match(
-  /from "([.][/]_care-react-store-[^"]+\.js)"/,
-)?.[1];
-const store = storePath
-  ? await readFile(new URL(`assets/${storePath.slice(2)}`, output), "utf8")
-  : manifest;
 assert.match(
-  store,
+  viewer,
   /\{ useSyncExternalStore \} = await importShared\("react"\)/,
 );
-assert.match(store, /useSyncExternalStoreWithSelector/);
+assert.match(viewer, /useSyncExternalStoreWithSelector/);
 assert.doesNotMatch(
-  manifest + store,
+  modules,
   /importShared\("use-sync-external-store|require_shim\(|\brequire_react\(|react\.production\.js/,
   "Use CARE's shared React without a second React runtime or extra host shims",
 );
