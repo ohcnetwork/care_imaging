@@ -2,15 +2,16 @@ from django.db import transaction
 from django.urls import path
 
 from . import views
-from .viewer import DICOMwebView, ViewerConfigView
 from .edge_urls import edge_urlpatterns
+from .imaging_bundle import ReportBundle, ReportViews
 from .key_images import NativeKeyImageView
-from .imaging_bundle import ReportViews, ReportBundle
 from .native import (
-    NativeRequestImagesView,
     NativeProcedureAssociationView,
+    NativeRequestImagesView,
     NativeWorklistView,
 )
+from .tenancy import assistant_configured
+from .viewer import DICOMwebView, ViewerConfigView
 
 urlpatterns = [
     path("config/", views.ConfigView.as_view()),
@@ -91,3 +92,14 @@ urlpatterns = [
         ReportBundle.as_view(),
     ),
 ]
+
+# Standard deployments have no inference endpoint or model dependencies.
+if assistant_configured():
+    from .ai.views import NativeImagingAIView
+
+    urlpatterns.append(
+        path(
+            "native/service-requests/<uuid:resource_id>/imaging-ai/",
+            transaction.non_atomic_requests(NativeImagingAIView.as_view()),
+        )
+    )

@@ -397,6 +397,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/NativeRequestImages'
           description: ''
+  /api/care_imaging/native/service-requests/{resource_id}/imaging-ai/:
+    get:
+      operationId: native_service_requests_imaging_ai_retrieve
+      description: Check the deployment's default and permitted alternatives for an
+        active viewer session. No pixels or notes are sent.
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - imaging-ai
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingCapabilities'
+          description: ''
+        '404':
+          description: No response body
+      x-session-cookie-required: true
+    post:
+      operationId: native_service_requests_imaging_ai_create
+      description: Request technical quality review, experimental findings for doctor
+        review or formatting of supplied notes. CARE checks the selected provider
+        and model against current assignments and applies that model's limits. Requires
+        explicit consent, the same viewer cookie and CARE report write permission.
+        Makes no report changes.
+      parameters:
+      - in: path
+        name: resource_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - imaging-ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImagingAIRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagingAIResult'
+          description: ''
+      x-session-cookie-required: true
   /api/care_imaging/native/service-requests/{resource_id}/key-images/:
     post:
       operationId: native_service_requests_key_images_create
@@ -1478,6 +1541,16 @@ components:
       required:
       - id
       - revoked
+    CtTaskEnum:
+      enum:
+      - detection
+      - segmentation
+      - nodule_report
+      type: string
+      description: |-
+        * `detection` - detection
+        * `segmentation` - segmentation
+        * `nodule_report` - nodule_report
     CustodyReceipt:
       type: object
       properties:
@@ -1636,6 +1709,16 @@ components:
       required:
       - active
       - id
+    ImagingAIRequest:
+      oneOf:
+      - $ref: '#/components/schemas/ImagingReviewInput'
+      - $ref: '#/components/schemas/ImagingFindingsInput'
+      - $ref: '#/components/schemas/ImagingDraftInput'
+    ImagingAIResult:
+      oneOf:
+      - $ref: '#/components/schemas/ImagingReviewResult'
+      - $ref: '#/components/schemas/ImagingFindingsResult'
+      - $ref: '#/components/schemas/ImagingDraftResult'
     ImagingAuditPage:
       type: object
       properties:
@@ -1648,6 +1731,65 @@ components:
       required:
       - count
       - results
+    ImagingCapabilities:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        max_images:
+          type: integer
+          maximum: 512
+          minimum: 0
+          description: Zero for text-only models. Up to eight previews, or the whole
+            CT series for a volume processor.
+        findings:
+          type: boolean
+          description: Whether this assignment supports experimental findings for
+            doctor review.
+        can_draft:
+          type: boolean
+          description: Whether the deployment permits submitting notes to this assignment.
+        can_review:
+          type: boolean
+          description: Whether the deployment permits technical review of previews.
+        volume:
+          type: boolean
+          description: True only for a local CT volume processor. Submit findings
+            once at offset zero.
+        ct_task:
+          allOf:
+          - $ref: '#/components/schemas/CtTaskEnum'
+          description: |-
+            Local CT operation.
+
+            * `detection` - detection
+            * `segmentation` - segmentation
+            * `nodule_report` - nodule_report
+        alternatives:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImagingModelCapabilities'
+          description: Additional assigned models. Each provider and model pair is
+            unique, including the default.
+          maxItems: 12
+        total:
+          type: integer
+          minimum: 0
+        modality:
+          $ref: '#/components/schemas/ModalityEnum'
+      required:
+      - can_draft
+      - can_review
+      - findings
+      - max_images
+      - modality
+      - model
+      - provider
+      - total
     ImagingDevicePage:
       type: object
       properties:
@@ -1660,6 +1802,191 @@ components:
       required:
       - count
       - results
+    ImagingDraftInput:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        session_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+          description: Must be explicitly true.
+        task:
+          $ref: '#/components/schemas/ImagingDraftInputTaskEnum'
+        notes:
+          type: string
+          maxLength: 6000
+      required:
+      - consent
+      - model
+      - notes
+      - provider
+      - session_id
+      - task
+    ImagingDraftInputTaskEnum:
+      enum:
+      - draft
+      type: string
+      description: '* `draft` - draft'
+    ImagingDraftResult:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        draft:
+          type: string
+          maxLength: 8000
+      required:
+      - draft
+      - model
+      - provider
+    ImagingFinding:
+      type: object
+      properties:
+        text:
+          type: string
+          description: One printable line.
+          maxLength: 300
+          minLength: 1
+        box:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 1000
+          maxItems: 4
+          not:
+            minItems: 1
+            maxItems: 3
+          description: Empty if unlocalized, otherwise [ymin, xmin, ymax, xmax] measured
+            from the top left on a 0–1000 scale.
+        contour:
+          type: array
+          minItems: 3
+          maxItems: 256
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+              minimum: 0
+              maximum: 1000
+          description: Local segmentation or nodule report target only. One outline
+            of [x, y] points inside the box, without a closing vertex.
+        impression:
+          type: string
+          description: Required on the local nodule report target only. One printable
+            line for clinician review.
+          maxLength: 300
+          minLength: 1
+      required:
+      - box
+      - text
+    ImagingFindingsFrame:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 1
+        series_uid:
+          type: string
+          maxLength: 64
+        sop_uid:
+          type: string
+          maxLength: 64
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImagingFinding'
+          maxItems: 3
+        key_image:
+          allOf:
+          - $ref: '#/components/schemas/ImagingVolumeKeyImage'
+          description: Local CT only. One target with findings and up to three context
+            images without findings.
+      required:
+      - findings
+      - index
+      - series_uid
+      - sop_uid
+    ImagingFindingsInput:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        session_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+          description: Must be explicitly true.
+        task:
+          $ref: '#/components/schemas/ImagingFindingsInputTaskEnum'
+        offset:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        ct_task:
+          allOf:
+          - $ref: '#/components/schemas/CtTaskEnum'
+          description: |-
+            Echo the selected local CT operation to require that exact processor and prevent remote fallback.
+
+            * `detection` - detection
+            * `segmentation` - segmentation
+            * `nodule_report` - nodule_report
+      required:
+      - consent
+      - model
+      - offset
+      - provider
+      - session_id
+      - task
+    ImagingFindingsInputTaskEnum:
+      enum:
+      - findings
+      type: string
+      description: '* `findings` - findings'
+    ImagingFindingsResult:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        frames:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImagingFindingsFrame'
+          description: Up to eight frames per preview request, or up to 512 for one
+            local CT volume.
+          maxItems: 512
+          minItems: 1
+        total:
+          type: integer
+          minimum: 1
+      required:
+      - frames
+      - model
+      - provider
+      - total
     ImagingHoldPage:
       type: object
       properties:
@@ -1672,6 +1999,51 @@ components:
       required:
       - count
       - results
+    ImagingModelCapabilities:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        max_images:
+          type: integer
+          maximum: 512
+          minimum: 0
+          description: Zero for text-only models. Up to eight previews, or the whole
+            CT series for a volume processor.
+        findings:
+          type: boolean
+          description: Whether this assignment supports experimental findings for
+            doctor review.
+        can_draft:
+          type: boolean
+          description: Whether the deployment permits submitting notes to this assignment.
+        can_review:
+          type: boolean
+          description: Whether the deployment permits technical review of previews.
+        volume:
+          type: boolean
+          description: True only for a local CT volume processor. Submit findings
+            once at offset zero.
+        ct_task:
+          allOf:
+          - $ref: '#/components/schemas/CtTaskEnum'
+          description: |-
+            Local CT operation.
+
+            * `detection` - detection
+            * `segmentation` - segmentation
+            * `nodule_report` - nodule_report
+      required:
+      - can_draft
+      - can_review
+      - findings
+      - max_images
+      - model
+      - provider
     ImagingOrderPage:
       type: object
       properties:
@@ -1684,6 +2056,28 @@ components:
       required:
       - count
       - results
+    ImagingQuality:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 1
+        series_uid:
+          type: string
+          maxLength: 64
+        sop_uid:
+          type: string
+          maxLength: 64
+        quality:
+          $ref: '#/components/schemas/QualityEnum'
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+      required:
+      - index
+      - quality
+      - reason
+      - series_uid
+      - sop_uid
     ImagingReconciliationPage:
       type: object
       properties:
@@ -1708,6 +2102,62 @@ components:
       required:
       - count
       - results
+    ImagingReviewInput:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        session_id:
+          type: string
+          format: uuid
+        consent:
+          type: boolean
+          description: Must be explicitly true.
+        task:
+          $ref: '#/components/schemas/ImagingReviewInputTaskEnum'
+        offset:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+      required:
+      - consent
+      - model
+      - offset
+      - provider
+      - session_id
+      - task
+    ImagingReviewInputTaskEnum:
+      enum:
+      - review
+      type: string
+      description: '* `review` - review'
+    ImagingReviewResult:
+      type: object
+      properties:
+        provider:
+          type: string
+          maxLength: 128
+        model:
+          type: string
+          maxLength: 128
+        frames:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImagingQuality'
+          maxItems: 8
+          minItems: 1
+        total:
+          type: integer
+          minimum: 1
+      required:
+      - frames
+      - model
+      - provider
+      - total
     ImagingStudyPage:
       type: object
       properties:
@@ -1720,6 +2170,25 @@ components:
       required:
       - count
       - results
+    ImagingVolumeKeyImage:
+      type: object
+      properties:
+        number:
+          type: integer
+          maximum: 512
+          minimum: 1
+          description: One-based position in the CT stack, up to the total image count.
+        spacing_mm:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 100
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - number
+      - role
+      - spacing_mm
     IngestionInput:
       type: object
       properties:
@@ -1763,6 +2232,18 @@ components:
       - id
       - state
       - study_id
+    ModalityEnum:
+      enum:
+      - CT
+      - DX
+      - CR
+      - MR
+      type: string
+      description: |-
+        * `CT` - CT
+        * `DX` - DX
+        * `CR` - CR
+        * `MR` - MR
     MppsAccepted:
       type: object
       properties:
@@ -1809,6 +2290,17 @@ components:
         image:
           type: string
           format: binary
+        suggested_regions:
+          type: string
+          description: Instead of a captured PNG, render a CareAI figure from this
+            source. JSON array of up to three [top, left, bottom, right] boxes in
+            thousandths of the source image. An empty array adds no marks.
+          maxLength: 256
+        suggested_contour:
+          type: string
+          description: CT only. JSON array of 3–256 normalized [x, y] points inside
+            the single suggested region. Up to 4096 UTF-8 bytes.
+          maxLength: 4096
         presentation:
           type: string
           maxLength: 65536
@@ -1816,7 +2308,6 @@ components:
           type: boolean
           default: false
       required:
-      - image
       - name
       - report_id
       - series_uid
@@ -1880,6 +2371,10 @@ components:
         permissions:
           type: object
           additionalProperties: {}
+        assistant_modalities:
+          type: array
+          items:
+            type: string
       required:
       - associations
       - permissions
@@ -2035,6 +2530,32 @@ components:
       - approved
       - reason
       - revision
+    QualityEnum:
+      enum:
+      - clear
+      - limited
+      - unreadable
+      type: string
+      description: |-
+        * `clear` - clear
+        * `limited` - limited
+        * `unreadable` - unreadable
+    ReasonEnum:
+      enum:
+      - none
+      - blur
+      - noise
+      - contrast
+      - artifact
+      - other
+      type: string
+      description: |-
+        * `none` - none
+        * `blur` - blur
+        * `noise` - noise
+        * `contrast` - contrast
+        * `artifact` - artifact
+        * `other` - other
     ReasonInput:
       type: object
       properties:
@@ -2159,6 +2680,14 @@ components:
           format: uuid
       required:
       - reason
+    RoleEnum:
+      enum:
+      - target
+      - context
+      type: string
+      description: |-
+        * `target` - target
+        * `context` - context
     ScheduleInput:
       type: object
       properties:

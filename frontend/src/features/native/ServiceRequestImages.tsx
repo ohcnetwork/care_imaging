@@ -25,6 +25,7 @@ import {
   segment,
 } from "../../api/client";
 import {
+  allowsAssistant,
   canViewNativeStudy,
   matchesOrder,
   nativeProcedurePath,
@@ -34,6 +35,8 @@ import {
 } from "../../api/native";
 import type { ViewerSession } from "../../api/types";
 import { ImageAvailability, StudyLabel } from "./ImageAvailability";
+import type { StudyProgress } from "../ai/reportAssistant";
+import { useReportAssistant } from "./useReportAssistant";
 import { ReadingPane } from "./ReadingPane";
 import type {
   OrderActionProps,
@@ -103,6 +106,7 @@ export function ServiceRequestImages(props: OrderActionProps) {
         onClose={() => setOpen(false)}
         serviceRequestId={serviceRequestId}
         readOnly={readOnly}
+        supportsReportAssistant={props.supportsReportAssistant}
         images={images}
         renderReport={renderReport}
       />
@@ -116,6 +120,7 @@ function NativeImagesDialog({
   serviceRequestId,
   readOnly,
   renderReport,
+  supportsReportAssistant,
   images,
 }: {
   open: boolean;
@@ -123,10 +128,12 @@ function NativeImagesDialog({
   serviceRequestId: string;
   readOnly: boolean;
   renderReport?: RenderReport;
+  supportsReportAssistant?: boolean;
   images: ReturnType<typeof useImagingQuery<NativeRequestImages>>;
 }) {
   const { t } = useImaging();
   const [writing, setWriting] = useState(false);
+  const [progress, setProgress] = useState<StudyProgress>();
   const [reportId, setReportId] = useState<string>();
   const [incoming, setIncoming] = useState<ReportPanelControls["incoming"]>();
   function selectReport(id: string) {
@@ -178,6 +185,7 @@ function NativeImagesDialog({
     mutationFn: async (close: boolean) => {
       if (sessionRef.current) await revokeViewerSession(sessionRef.current.id);
       setViewerSession(null);
+      setProgress(undefined);
       setIncoming(undefined);
       return close;
     },
@@ -227,6 +235,22 @@ function NativeImagesDialog({
     !!selected &&
     selected.patient?.id === data.service_request.patient.id &&
     selected.facility.id === data.service_request.facility.id;
+  const assistant = useReportAssistant(
+    serviceRequestId,
+    selected?.id,
+    selected?.modality,
+    canAttach &&
+      supportsReportAssistant &&
+      renderReport &&
+      path &&
+      !images.error &&
+      allowsAssistant(data, selected)
+      ? session?.id
+      : undefined,
+    reportId,
+    progress,
+    setProgress,
+  );
   const description = data
     ? `${data.service_request.patient.name} · ${data.service_request.title}`
     : t("Images linked to this clinical order");
@@ -265,6 +289,13 @@ function NativeImagesDialog({
               </div>
             )}
             <div className="ci-session-controls">
+              {assistant && (
+                <assistant.Controls
+                  assistant={assistant}
+                  writing={writing}
+                  showReport={() => setWriting(true)}
+                />
+              )}
               {session && renderReport && (
                 <Button
                   size="sm"
@@ -357,6 +388,7 @@ function NativeImagesDialog({
           <>
             {viewing ? (
               <ReadingPane
+                assistant={assistant?.connection}
                 open={writing && !!session}
                 hide={() => setWriting(false)}
                 frame={frame}

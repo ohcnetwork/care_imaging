@@ -9,6 +9,7 @@ import { Hints, Inspector, Overlay, Playback, Projections, SeriesPanel, Toolbar,
 import { createMarks, MARK_TOOLS } from './marks';
 import { captureKeyImage } from './keyImage';
 import { isProjection, stackKey, supported } from './profile';
+import { projectOutline } from './outline';
 import { validPresentation } from './presentation';
 import { ImagePlus } from 'lucide-react';
 
@@ -121,6 +122,7 @@ function StudyWorkstation() {
   const [loading, setLoading] = useState('Opening study…');
   const [index, setIndex] = useState(0);
   const [retry, setRetry] = useState(0);
+  const [showOutline, setShowOutline] = useState(true);
   const [view, setView] = useState(null);
   const [marks, setMarks] = useState([]);
   const [canUndo, setCanUndo] = useState(false);
@@ -143,6 +145,7 @@ function StudyWorkstation() {
   const projectionViews = projection && series.length > 1 &&
     series.every(item => item.supported && item.instances.length === 1 && isProjection(item.modality));
   const canMPR = ready && count >= 3 && !projection;
+  const hasOutline = ready && !mpr && !!view?.outline;
   const reportEnabled = ready && !mpr && window.parent !== window && window.name === 'care-report-images';
   const restore = useRef(null);
   const stop = () => setPlaying(false);
@@ -155,6 +158,9 @@ function StudyWorkstation() {
     try {
       if (state.moving || state.target != null || tools.state.isInteractingWithTool) {
         throw new Error('Finish your measurement and wait for the image to settle.');
+      }
+      if (hasOutline && showOutline) {
+        throw new Error('The outline is already in the report. Hide it before capturing a new view.');
       }
       const { image, presentation } = await captureKeyImage(state.viewport, selected, index);
       const session = context();
@@ -172,7 +178,7 @@ function StudyWorkstation() {
       setCapturing(false);
     }
   }
-  useEffect(() => { setCaptureError(''); }, [selected, index, mpr, marks]);
+  useEffect(() => { setCaptureError(''); }, [selected, index, mpr, marks, showOutline]);
 
   useEffect(() => {
     const expiresAt = Date.parse(window.config?.careImaging?.expiresAt || '');
@@ -243,7 +249,7 @@ function StudyWorkstation() {
       const index = viewport.getCurrentImageIdIndex();
       if (state.current.ids[index] !== viewport.getCurrentImageId()) return;
       setIndex(index);
-      setView({ ...window, zoom: Math.round(viewport.getZoom() * 100),
+      setView({ ...window, outline: projectOutline(viewport, state.outline), zoom: Math.round(viewport.getZoom() * 100),
         invert: !!viewport.getProperties().invert, directions: stackDirections(viewport, state.current.instances[index]) });
     };
     const failed = event => {
@@ -337,8 +343,9 @@ function StudyWorkstation() {
 
   useEffect(() => {
     function receive(event: MessageEvent) {
+      const openImage = event.data?.type === 'care-imaging:open-image';
       if (window.parent === window || event.source !== window.parent || event.origin !== window.location.origin ||
-          event.data?.type !== 'care-imaging:restore-key-image' || expired) return;
+          (!openImage && event.data?.type !== 'care-imaging:restore-key-image') || expired) return;
       const { sessionId, studyId, seriesUID, sopUID, presentation } = event.data;
       const session = context();
       if (session.sessionId !== sessionId || session.studyId !== studyId ||
@@ -351,13 +358,14 @@ function StudyWorkstation() {
       }
       const target = series.find(item => item.supported && item.uid === seriesUID &&
         item.instances.some(instance => tag(instance, '00080018') === sopUID));
-      if (!target || !validPresentation(presentation)) return reply('This image is unavailable in this study.');
+      if (!target || (!openImage && (!validPresentation(presentation) ||
+          (presentation.contour && target.modality !== 'CT')))) return reply('This image is unavailable in this study.');
       stop();
       select('WindowLevel');
       setMPR(false);
-      setLoading('Restoring report image…');
+      setLoading(openImage ? 'Opening source image…' : 'Restoring report image…');
       restore.current = {
-        target, presentation, reply,
+        target, presentation: openImage ? null : presentation, reply,
         index: target.instances.findIndex(instance => tag(instance, '00080018') === sopUID),
       };
       if (selected === target) setRetry(value => value + 1);
@@ -377,6 +385,8 @@ function StudyWorkstation() {
     const saved = request?.target === selected ? request.presentation : null;
     const previous = state.current?.instances[viewport.getCurrentImageIdIndex()];
     state.current = null;
+    state.outline = undefined;
+    setShowOutline(true);
     state.target = null;
     manager.setSeries([]);
     setMarks([]);
@@ -393,7 +403,7 @@ function StudyWorkstation() {
     // replace the selected stack or leave another series visible underneath.
     state.pending = state.pending.then(async () => {
       if (!alive) return;
-      const first = saved ? request.index : initialSlice(selected.instances, previous);
+      const first = request?.target === selected ? request.index : initialSlice(selected.instances, previous);
       await viewport.setStack(selected.ids, first);
       if (!alive) return;
       if (viewport.getCornerstoneImage()?.imageId !== selected.ids[first] ||
@@ -419,14 +429,13 @@ function StudyWorkstation() {
         }
         writeWindow(viewport, saved, saved.invert);
         manager.restore(viewport, saved);
+        if (saved.contour) state.outline = { imageId: selected.ids[first], points: saved.contour };
       }
       viewport.render();
       state.update();
       setLoading('');
-      if (saved) {
-        setTab(saved.marks.length ? 'marks' : 'display');
-        request.reply();
-      }
+      if (saved) setTab(saved.marks.length ? 'marks' : 'display');
+      if (request?.target === selected) request.reply();
     }).catch(() => {
       if (alive) {
         request?.reply('Could not restore the report image.');
@@ -605,6 +614,13 @@ function StudyWorkstation() {
             style={{ visibility: ready && !mpr ? 'visible' : 'hidden' }}
             onPointerDown={event => { stop(); event.currentTarget.focus({preventScroll:true}); setHelp(false); }}
             onWheel={stop} onContextMenu={event => event.preventDefault()}/>
+          {hasOutline && showOutline && <svg className="care-outline" aria-label="CareAI suggested outline" role="img">
+            <polygon points={view.outline.map(p => p.join(',')).join(' ')} />
+          </svg>}
+          {hasOutline && !right && <button className="care-outline-toggle"
+            aria-pressed={showOutline} onClick={() => setShowOutline(!showOutline)}>
+            {showOutline ? 'Hide outline' : 'Show outline'}
+          </button>}
           {ready && !mpr && overlays && <Overlay {...{selected, index, view}}/>}
           {mpr && ready && <MPR series={selected} initialIndex={index} getImageId={imageId} activeTool={active} resetVersion={mprReset}
             view={view} setWindow={setWindow} overlays={overlays}/>}
@@ -625,6 +641,12 @@ function StudyWorkstation() {
         </Hints>
       </section>
       {right && <Inspector {...{tab, setTab, view, setWindow, mpr, fit, marks, canUndo}}
+        outlineAction={hasOutline && <section className="care-outline-controls">
+          <button aria-pressed={showOutline} onClick={() => setShowOutline(!showOutline)}>
+            <span aria-hidden="true"/>{showOutline ? 'Hide outline' : 'Show outline'}
+          </button>
+          <p>CareAI suggestion · Image {index + 1}. Check the boundary against the source.</p>
+        </section>}
         reportAction={reportEnabled &&
           <div className="care-capture">
             {captureError && <p role="alert">{captureError}</p>}

@@ -4,23 +4,29 @@ import secrets
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
+from care.emr.models import FacilityLocation, Procedure, ServiceRequest
+from care.facility.models.facility import Facility
+from care.security.authorization import AuthorizationController
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError, NotFound
-from rest_framework.response import Response
-from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.response import Response
 
-from care.emr.models import Procedure, ServiceRequest, FacilityLocation
-from care.facility.models.facility import Facility
-from care.security.authorization import AuthorizationController
 from .domain import audit, authorized_clinical_order
-from .models import NativeRequest, StudyClinicalLink, ImagingStudy, OrderStudyLink
-from .permissions import require_service, service_allowed, require_facility
-from .protocols import require_protocol, configured_modality
+from .models import ImagingStudy, NativeRequest, OrderStudyLink, StudyClinicalLink
+from .permissions import require_facility, require_service, service_allowed
+from .protocols import configured_modality, require_protocol
 from .serialization import study_summary
-from .tenancy import scoped, tenant_id, setting
+from .tenancy import (
+    ConfigurationUnavailable,
+    assistant_configured,
+    scoped,
+    setting,
+    tenant_id,
+)
 from .views import ImagingAPIView, as_uuid, page
 
 
@@ -130,8 +136,25 @@ IMAGE_SCHEMA = inline_serializer(
         "procedures": serializers.ListField(child=serializers.DictField()),
         "associations": serializers.ListField(child=serializers.DictField()),
         "permissions": serializers.DictField(),
+        "assistant_modalities": serializers.ListField(
+            child=serializers.CharField(), required=False
+        ),
     },
 )
+
+
+def _assistant_options(studies):
+    """Discovery is a local hint. Invalid or absent AI must never block reading."""
+    if not assistant_configured():
+        return {}
+    from .ai.policy import workflows
+
+    try:
+        configured = workflows()
+    except ConfigurationUnavailable:
+        return {}
+    eligible = sorted({s.modality for s in studies if configured.get(s.modality)})
+    return {"assistant_modalities": eligible} if eligible else {}
 
 
 class NativeRequestImagesView(ImagingAPIView):
@@ -169,6 +192,7 @@ class NativeRequestImagesView(ImagingAPIView):
         ]
         return Response(
             {
+                **_assistant_options(studies),
                 "service_request": request_summary(sr),
                 "studies": [study_summary(s) for s in studies],
                 "procedures": procedures,

@@ -1,0 +1,17 @@
+{
+  "tenant_id": "deployment-tenant",
+  "modalities": {
+    "CT": [
+      {
+        "provider": "MONAI + TotalSegmentator + MedGemma",
+        "model": "Lung nodule report",
+        "ct_task": "nodule_report"
+      },
+      {
+        "provider": "TotalSegmentator",
+        "model": "Lung nodules",
+        "ct_task": "segmentation"
+      }
+    ]
+  }
+}

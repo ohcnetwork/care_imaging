@@ -27,6 +27,7 @@ export interface NativeRequestImages {
     encounter_id: string | null;
   };
   studies: NativeStudy[];
+  assistant_modalities?: string[];
   procedures: NativeProcedure[];
   associations: { study_id: string; procedure_id: string | null }[];
   permissions: { can_associate_procedure: boolean };
@@ -50,6 +51,18 @@ export function matchesOrder(
 /** Only available acquisitions can start a clinical viewer session. */
 export function canViewNativeStudy(study: NativeStudy): boolean {
   return study.availability === "available" && study.instance_count > 0;
+}
+
+/** Missing or inactive deployment policy keeps the viewer entirely standalone. */
+export function allowsAssistant(
+  data: Pick<NativeRequestImages, "assistant_modalities">,
+  study: NativeStudy,
+) {
+  return (
+    canViewNativeStudy(study) &&
+    Array.isArray(data.assistant_modalities) &&
+    data.assistant_modalities.includes(study.modality)
+  );
 }
 
 /** Summarize only this order's authorized studies. Receipt does not establish completeness. */

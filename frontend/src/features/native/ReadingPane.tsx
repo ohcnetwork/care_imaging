@@ -1,20 +1,19 @@
 import { useEffect, useState, type RefObject, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { imagingPath, request, segment } from "../../api/client";
 import { useImaging } from "../../context";
 import type { ViewerSession } from "../../api/types";
 import type { ReportPanelControls, RenderReport } from "./reportPanel";
 
-type View = {
-  id: string;
-  studyId: string;
+type ImageSource = {
   seriesUID: string;
   sopUID: string;
-  presentation: unknown;
+  presentation?: unknown;
 };
 
 export function ReadingPane({
   children,
+  assistant: connection,
   open,
   hide,
   frame,
@@ -28,6 +27,7 @@ export function ReadingPane({
   acknowledge,
 }: {
   children: ReactNode;
+  assistant?: ReportPanelControls["assistant"];
   open: boolean;
   hide: () => void;
   frame: RefObject<HTMLIFrameElement | null>;
@@ -44,7 +44,7 @@ export function ReadingPane({
   const [width, setWidth] = useState(462);
   const [drag, setDrag] = useState(false);
   const [message, setMessage] = useState("");
-  const [restoring, setRestoring] = useState<View | null>(null);
+  const [restoring, setRestoring] = useState<ImageSource | null>(null);
   const path = imagingPath(
     "native/service-requests/" +
       segment(orderId) +
@@ -52,10 +52,15 @@ export function ReadingPane({
       segment(reportId ?? "") +
       "/",
   );
+  const client = useQueryClient();
+  const viewKey = [...key, "report-views", orderId, reportId];
   const views = useQuery({
-    queryKey: [...key, "report-views", orderId, reportId],
+    queryKey: viewKey,
     queryFn: ({ signal }) =>
-      request<{ views: View[] }>(path + "views/", { signal }),
+      request<{ views: (ImageSource & { id: string; studyId: string })[] }>(
+        path + "views/",
+        { signal },
+      ),
     enabled: !!reportId && !!session && open,
     meta: { persist: false },
     retry: false,
@@ -76,7 +81,9 @@ export function ReadingPane({
         return;
       setMessage(
         d.ok
-          ? t("Saved view restored")
+          ? restoring.presentation
+            ? t("Saved view restored")
+            : t("Source image opened")
           : t("Could not restore this view. Pause playback and try again."),
       );
       setRestoring(null);
@@ -103,12 +110,17 @@ export function ReadingPane({
     ) ?? [];
   function restore(id: string) {
     const view = sources.find((v) => v.id === id);
+    if (view) openImage(view);
+  }
+  function openImage(view: ImageSource) {
     const host = frame.current?.contentWindow;
-    if (!view || !session || !host || restoring) return;
+    if (!session || !host || restoring) return;
     setRestoring(view);
     host.postMessage(
       {
-        type: "care-imaging:restore-key-image",
+        type: view.presentation
+          ? "care-imaging:restore-key-image"
+          : "care-imaging:open-image",
         sessionId: session.id,
         studyId,
         seriesUID: view.seriesUID,
@@ -119,6 +131,32 @@ export function ReadingPane({
     );
     if (matchMedia("(max-width: 840px)").matches) hide();
   }
+  // A volume result can arrive minutes later. Use the refreshed, scoped
+  // report view rather than a captured list or a guessed frame index.
+  const analyze = connection?.analyze;
+  const reportAssistant =
+    connection?.volume && analyze
+      ? {
+          ...connection,
+          async analyze(report: string, signal: AbortSignal) {
+            const suggestions = await analyze(report, signal);
+            signal.throwIfAborted();
+            const id = suggestions.find((s) => s.findings.length)?.fileId;
+            if (
+              id &&
+              report === reportId &&
+              !matchMedia("(max-width: 840px)").matches
+            ) {
+              const fresh = client.getQueryData<typeof views.data>(viewKey);
+              const saved = fresh?.views.find(
+                (v) => v.id === id && v.studyId === studyId && v.presentation,
+              );
+              if (saved) openImage(saved);
+            }
+            return suggestions;
+          },
+        }
+      : connection;
   const max = () =>
     Math.max(350, Math.min(850, Math.floor(window.innerWidth * 0.55)));
   function resize(value: number) {
@@ -163,6 +201,7 @@ export function ReadingPane({
             style={{ width }}
           >
             {renderReport({
+              assistant: reportAssistant,
               reportId,
               selectReport,
               sourceIds: sources.map((v) => v.id),
@@ -177,7 +216,9 @@ export function ReadingPane({
         <div className="ci-reading-toast" role="status">
           {message ||
             (restoring
-              ? t("Opening saved slice…")
+              ? restoring.presentation
+                ? t("Opening saved slice…")
+                : t("Opening source image…")
               : t("Saved slices unavailable"))}
         </div>
       )}

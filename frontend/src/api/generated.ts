@@ -260,6 +260,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/care_imaging/native/service-requests/{resource_id}/imaging-ai/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Check the deployment's default and permitted alternatives for an active viewer session. No pixels or notes are sent. */
+        get: operations["native_service_requests_imaging_ai_retrieve"];
+        put?: never;
+        /** @description Request technical quality review, experimental findings for doctor review or formatting of supplied notes. CARE checks the selected provider and model against current assignments and applies that model's limits. Requires explicit consent, the same viewer cookie and CARE report write permission. Makes no report changes. */
+        post: operations["native_service_requests_imaging_ai_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/care_imaging/native/service-requests/{resource_id}/key-images/": {
         parameters: {
             query?: never;
@@ -722,6 +740,13 @@ export interface components {
             id: string;
             revoked: boolean;
         };
+        /**
+         * @description * `detection` - detection
+         *     * `segmentation` - segmentation
+         *     * `nodule_report` - nodule_report
+         * @enum {string}
+         */
+        CtTaskEnum: "detection" | "segmentation" | "nodule_report";
         CustodyReceipt: {
             /** Format: uuid */
             id: string;
@@ -788,21 +813,146 @@ export interface components {
             /** Format: date-time */
             created_at?: string | null;
         };
+        ImagingAIRequest: components["schemas"]["ImagingReviewInput"] | components["schemas"]["ImagingFindingsInput"] | components["schemas"]["ImagingDraftInput"];
+        ImagingAIResult: components["schemas"]["ImagingReviewResult"] | components["schemas"]["ImagingFindingsResult"] | components["schemas"]["ImagingDraftResult"];
         ImagingAuditPage: {
             count: number;
             results: components["schemas"]["AuditSummary"][];
+        };
+        ImagingCapabilities: {
+            provider: string;
+            model: string;
+            /** @description Zero for text-only models. Up to eight previews, or the whole CT series for a volume processor. */
+            max_images: number;
+            /** @description Whether this assignment supports experimental findings for doctor review. */
+            findings: boolean;
+            /** @description Whether the deployment permits submitting notes to this assignment. */
+            can_draft: boolean;
+            /** @description Whether the deployment permits technical review of previews. */
+            can_review: boolean;
+            /** @description True only for a local CT volume processor. Submit findings once at offset zero. */
+            volume?: boolean;
+            /**
+             * @description Local CT operation.
+             *
+             *     * `detection` - detection
+             *     * `segmentation` - segmentation
+             *     * `nodule_report` - nodule_report
+             */
+            ct_task?: components["schemas"]["CtTaskEnum"];
+            /** @description Additional assigned models. Each provider and model pair is unique, including the default. */
+            alternatives?: components["schemas"]["ImagingModelCapabilities"][];
+            total: number;
+            modality: components["schemas"]["ModalityEnum"];
         };
         ImagingDevicePage: {
             count: number;
             results: components["schemas"]["DeviceSummary"][];
         };
+        ImagingDraftInput: {
+            provider: string;
+            model: string;
+            /** Format: uuid */
+            session_id: string;
+            /** @description Must be explicitly true. */
+            consent: boolean;
+            task: components["schemas"]["ImagingDraftInputTaskEnum"];
+            notes: string;
+        };
+        /**
+         * @description * `draft` - draft
+         * @enum {string}
+         */
+        ImagingDraftInputTaskEnum: "draft";
+        ImagingDraftResult: {
+            provider: string;
+            model: string;
+            draft: string;
+        };
+        ImagingFinding: {
+            /** @description One printable line. */
+            text: string;
+            /** @description Empty if unlocalized, otherwise [ymin, xmin, ymax, xmax] measured from the top left on a 0–1000 scale. */
+            box: number[];
+            /** @description Local segmentation or nodule report target only. One outline of [x, y] points inside the box, without a closing vertex. */
+            contour?: number[][];
+            /** @description Required on the local nodule report target only. One printable line for clinician review. */
+            impression?: string;
+        };
+        ImagingFindingsFrame: {
+            index: number;
+            series_uid: string;
+            sop_uid: string;
+            findings: components["schemas"]["ImagingFinding"][];
+            /** @description Local CT only. One target with findings and up to three context images without findings. */
+            key_image?: components["schemas"]["ImagingVolumeKeyImage"];
+        };
+        ImagingFindingsInput: {
+            provider: string;
+            model: string;
+            /** Format: uuid */
+            session_id: string;
+            /** @description Must be explicitly true. */
+            consent: boolean;
+            task: components["schemas"]["ImagingFindingsInputTaskEnum"];
+            offset: number;
+            /**
+             * @description Echo the selected local CT operation to require that exact processor and prevent remote fallback.
+             *
+             *     * `detection` - detection
+             *     * `segmentation` - segmentation
+             *     * `nodule_report` - nodule_report
+             */
+            ct_task?: components["schemas"]["CtTaskEnum"];
+        };
+        /**
+         * @description * `findings` - findings
+         * @enum {string}
+         */
+        ImagingFindingsInputTaskEnum: "findings";
+        ImagingFindingsResult: {
+            provider: string;
+            model: string;
+            /** @description Up to eight frames per preview request, or up to 512 for one local CT volume. */
+            frames: components["schemas"]["ImagingFindingsFrame"][];
+            total: number;
+        };
         ImagingHoldPage: {
             count: number;
             results: components["schemas"]["Hold"][];
         };
+        ImagingModelCapabilities: {
+            provider: string;
+            model: string;
+            /** @description Zero for text-only models. Up to eight previews, or the whole CT series for a volume processor. */
+            max_images: number;
+            /** @description Whether this assignment supports experimental findings for doctor review. */
+            findings: boolean;
+            /** @description Whether the deployment permits submitting notes to this assignment. */
+            can_draft: boolean;
+            /** @description Whether the deployment permits technical review of previews. */
+            can_review: boolean;
+            /** @description True only for a local CT volume processor. Submit findings once at offset zero. */
+            volume?: boolean;
+            /**
+             * @description Local CT operation.
+             *
+             *     * `detection` - detection
+             *     * `segmentation` - segmentation
+             *     * `nodule_report` - nodule_report
+             */
+            ct_task?: components["schemas"]["CtTaskEnum"];
+        };
         ImagingOrderPage: {
             count: number;
             results: components["schemas"]["OrderDetail"][];
+        };
+        ImagingQuality: {
+            index: number;
+            series_uid: string;
+            sop_uid: string;
+            quality: components["schemas"]["QualityEnum"];
+            reason: components["schemas"]["ReasonEnum"];
         };
         ImagingReconciliationPage: {
             count: number;
@@ -812,9 +962,36 @@ export interface components {
             count: number;
             results: components["schemas"]["ReportLinkResult"][];
         };
+        ImagingReviewInput: {
+            provider: string;
+            model: string;
+            /** Format: uuid */
+            session_id: string;
+            /** @description Must be explicitly true. */
+            consent: boolean;
+            task: components["schemas"]["ImagingReviewInputTaskEnum"];
+            offset: number;
+        };
+        /**
+         * @description * `review` - review
+         * @enum {string}
+         */
+        ImagingReviewInputTaskEnum: "review";
+        ImagingReviewResult: {
+            provider: string;
+            model: string;
+            frames: components["schemas"]["ImagingQuality"][];
+            total: number;
+        };
         ImagingStudyPage: {
             count: number;
             results: components["schemas"]["StudySummary"][];
+        };
+        ImagingVolumeKeyImage: {
+            /** @description One-based position in the CT stack, up to the total image count. */
+            number: number;
+            spacing_mm: number;
+            role: components["schemas"]["RoleEnum"];
         };
         IngestionInput: {
             /**
@@ -840,6 +1017,14 @@ export interface components {
             detail: string;
             byte_count?: number;
         };
+        /**
+         * @description * `CT` - CT
+         *     * `DX` - DX
+         *     * `CR` - CR
+         *     * `MR` - MR
+         * @enum {string}
+         */
+        ModalityEnum: "CT" | "DX" | "CR" | "MR";
         MppsAccepted: {
             accepted: boolean;
             duplicate: boolean;
@@ -859,7 +1044,11 @@ export interface components {
             sop_uid: string;
             name: string;
             /** Format: binary */
-            image: string;
+            image?: string;
+            /** @description Instead of a captured PNG, render a CareAI figure from this source. JSON array of up to three [top, left, bottom, right] boxes in thousandths of the source image. An empty array adds no marks. */
+            suggested_regions?: string;
+            /** @description CT only. JSON array of 3–256 normalized [x, y] points inside the single suggested region. Up to 4096 UTF-8 bytes. */
+            suggested_contour?: string;
             presentation?: string;
             /** @default false */
             include_measurements: boolean;
@@ -897,6 +1086,7 @@ export interface components {
             permissions: {
                 [key: string]: unknown;
             };
+            assistant_modalities?: string[];
         };
         NativeServiceRequestWorklist: {
             count: number;
@@ -953,6 +1143,23 @@ export interface components {
             reason: string;
             revision: number;
         };
+        /**
+         * @description * `clear` - clear
+         *     * `limited` - limited
+         *     * `unreadable` - unreadable
+         * @enum {string}
+         */
+        QualityEnum: "clear" | "limited" | "unreadable";
+        /**
+         * @description * `none` - none
+         *     * `blur` - blur
+         *     * `noise` - noise
+         *     * `contrast` - contrast
+         *     * `artifact` - artifact
+         *     * `other` - other
+         * @enum {string}
+         */
+        ReasonEnum: "none" | "blur" | "noise" | "contrast" | "artifact" | "other";
         ReasonInput: {
             reason: string;
         };
@@ -1008,6 +1215,12 @@ export interface components {
             /** Format: uuid */
             patient_id?: string;
         };
+        /**
+         * @description * `target` - target
+         *     * `context` - context
+         * @enum {string}
+         */
+        RoleEnum: "target" | "context";
         ScheduleInput: {
             /** Format: date-time */
             scheduled_at: string;
@@ -1497,6 +1710,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NativeRequestImages"];
+                };
+            };
+        };
+    };
+    native_service_requests_imaging_ai_retrieve: {
+        parameters: {
+            query: {
+                session_id: string;
+            };
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingCapabilities"];
+                };
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    native_service_requests_imaging_ai_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ImagingAIRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingAIResult"];
                 };
             };
         };

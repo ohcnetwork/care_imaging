@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  allowsAssistant,
   canViewNativeStudy,
   matchesOrder,
   nativeImageSummary,
@@ -15,6 +16,20 @@ const study = {
   instance_count: 16,
   acquisition_completeness: "confirmed",
 } as NativeStudy;
+
+test("study assistance requires an explicit deployment opt-in for an available modality", () => {
+  const ct = { ...study, modality: "CT" };
+  const policy = { assistant_modalities: ["CT", "MR"] };
+  assert.equal(allowsAssistant({}, ct), false);
+  assert.equal(allowsAssistant({ assistant_modalities: [] }, ct), false);
+  assert.equal(allowsAssistant(policy, { ...ct, modality: "DX" }), false);
+  assert.equal(
+    allowsAssistant(policy, { ...ct, availability: "receiving" }),
+    false,
+  );
+  assert.equal(allowsAssistant(policy, { ...ct, instance_count: 0 }), false);
+  assert.equal(allowsAssistant(policy, ct), true);
+});
 
 test("failed and empty image lookups have distinct next steps", () => {
   assert.equal(nativeImageSummary(undefined).state, "error");

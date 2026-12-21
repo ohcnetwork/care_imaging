@@ -1,7 +1,7 @@
 """Fixed deployment identity: no request input participates in archive routing."""
 
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -16,6 +16,17 @@ class ConfigurationUnavailable(APIException):
 
 def setting(name, default=""):
     return getattr(settings, name, os.environ.get(name, default))
+
+
+def assistant_configured():
+    """A gateway token or installed processor alone never enables imaging AI."""
+    return any(
+        setting(key, None) is not None
+        for key in (
+            "CARE_IMAGING_AI_POLICY",
+            "CARE_IMAGING_AI_POLICY_FILE",
+        )
+    )
 
 
 def legacy_orders_enabled():
